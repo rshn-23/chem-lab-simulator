@@ -1,0 +1,2736 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chem Lab Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Custom sleek dark scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Custom range slider for Drip Speed Control */
+    input[type="range"].drip-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid #334155;
+    }
+    input[type="range"].drip-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      border: 2px solid #0f172a;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].drip-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(51, 65, 85, 0.75);
+      backdrop-filter: blur(12px);
+    }
+
+    .reagent-pill {
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .reagent-pill:hover {
+      transform: translateY(-1px);
+      border-color: #38bdf8;
+      background-color: rgba(30, 41, 59, 0.95);
+    }
+    .reagent-pill:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090d16] text-slate-200 selection:bg-sky-500/30">
+
+  <!-- ======================================================================
+       MINIMALISTIC HEADER: TITLE, MODE SWITCHER & RESET BUTTON ONLY
+       ====================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#0b1120]/90 backdrop-blur-md border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M9 3h6M10 3v5.5L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 8.5V3"/>
+          <path d="M7.5 14h9"/>
+        </svg>
+      </div>
+      <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Chem Lab Simulator</h1>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Mode Switcher -->
+      <div class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button id="btnModeDemo" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">
+          Demonstrate Procedure
+        </button>
+        <button id="btnModeSandbox" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-500 text-slate-950 shadow-sm">
+          Do It Myself
+        </button>
+      </div>
+
+      <!-- Reset Button -->
+      <button id="btnReset" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold transition-all active:scale-95">
+        Reset
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-sky-500/40 text-xs font-medium text-slate-100 shadow-2xl"></div>
+  </div>
+
+  <!-- ======================================================================
+       MAIN WORKSPACE: LEFT 19-EXP LIST | CENTER BENCH & DATA | RIGHT CHECKER
+       ====================================================================== -->
+  <div class="flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT SIDEBAR: ALL 19 EXPERIMENTS (NUMBERED 1 TO 19) -->
+    <aside class="lg:col-span-3 flex flex-col gap-3">
+      <div class="glass-card rounded-2xl p-3 flex flex-col">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 pb-2 border-b border-slate-800/80 flex items-center justify-between">
+          <span>Experiments (1 – 19)</span>
+          <span id="expCountBadge" class="font-mono text-sky-400">01 / 19</span>
+        </div>
+        <div id="expListContainer" class="mt-2 space-y-1 max-h-[430px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Aim & Endpoint Summary -->
+      <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+        <div class="text-xs font-bold text-sky-400 uppercase tracking-wider">Aim & Endpoint</div>
+        <p id="expAimText" class="text-xs text-slate-300 leading-relaxed"></p>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-[11px] text-slate-300">
+          <span class="font-semibold text-white">End Point / Output: </span>
+          <span id="expEndpointText"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER COLUMN: INTERACTIVE 60 FPS LAB CANVAS, CONTROLS & DATA WORKBENCH -->
+    <main class="lg:col-span-6 flex flex-col gap-3.5">
+
+      <!-- Active Experiment Header & Sample / Unknown Variant Selector -->
+      <div class="glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="activeExpCode" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">EXP 01</span>
+            <h2 id="activeExpTitle" class="text-sm sm:text-base font-bold text-white"></h2>
+          </div>
+          <p id="liveStateLabel" class="text-xs text-slate-400 mt-1">Empty Vessel</p>
+        </div>
+        <div id="variantContainer" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+
+      <!-- Guided Demonstration Bar (Only visible in Demonstrate Procedure mode) -->
+      <div id="demoBar" class="hidden rounded-2xl bg-sky-950/70 border border-sky-500/40 p-3 flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="demoStepBadge" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-[11px] font-bold">STEP 1/7</span>
+          <span id="demoStepLabel" class="text-xs font-medium text-white"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnDemoPrev" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Prev</button>
+          <button id="btnDemoPlayPause" class="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold">Pause</button>
+          <button id="btnDemoNext" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Next</button>
+        </div>
+      </div>
+
+      <!-- 60 FPS PROCEDURAL GLASSWARE & FLUID SIMULATION CANVAS -->
+      <div class="relative glass-card rounded-2xl overflow-hidden h-[430px] sm:h-[460px]">
+        <!-- Top-Left Live Digital Instrument / Burette / Drop Readout -->
+        <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 pointer-events-none">
+          <div id="buretteReadoutCard" class="bg-slate-950/85 backdrop-blur-md border border-slate-800 rounded-xl px-3 py-2">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Burette Reading</div>
+            <div id="buretteVolDisplay" class="text-lg font-mono font-bold text-sky-400">Empty</div>
+          </div>
+
+          <div id="meterReadoutCard" class="hidden bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 rounded-xl px-3 py-2">
+            <div id="meterTitleLabel" class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Digital Meter</div>
+            <div id="meterValueDisplay" class="text-base font-mono font-bold text-white">0.00</div>
+          </div>
+
+          <div id="stalagReadoutCard" class="hidden bg-slate-950/90 backdrop-blur-md border border-amber-500/40 rounded-xl px-3 py-2 space-y-1">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-400">Stalagmometer & Balance</div>
+            <div id="stalagDropDisplay" class="text-sm font-mono font-bold text-white">Drops (n): 0</div>
+            <div id="stalagDensityDisplay" class="text-[11px] font-mono text-slate-300">Density (d): ---</div>
+          </div>
+        </div>
+
+        <!-- Bottom-Left Live Vessel Contents Inspector -->
+        <div class="absolute bottom-3 left-3 z-10 max-w-[280px] bg-slate-950/85 backdrop-blur-md border border-slate-800 rounded-xl p-2.5 pointer-events-none">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            Vessel Mixture (<span id="totalVolText">0.0</span> mL)
+          </div>
+          <div id="vesselContentsBadges" class="flex flex-wrap gap-1 text-[11px] text-slate-400">
+            Drag or tap reagents below to add
+          </div>
+        </div>
+
+        <canvas id="labCanvas" class="w-full h-full block cursor-pointer select-none"></canvas>
+      </div>
+
+      <!-- DRIP SPEED SLIDER, STOPCOCK / DROP CONTROLS & REAGENT SHELF -->
+      <div class="glass-card rounded-2xl p-3.5 space-y-3">
+        <!-- Drip Slider & Action Buttons -->
+        <div id="dripControlBar" class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div class="flex-1 min-w-[200px]">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span id="sliderTitle" class="font-semibold text-slate-200">Stopcock Drip Speed</span>
+              <span id="dripRateLabel" class="font-mono text-[11px] font-bold text-sky-400">0% (Closed)</span>
+            </div>
+            <input id="dripSlider" type="range" min="0" max="100" value="0" class="w-full drip-slider" />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btnSingleDrop" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-semibold transition-all active:scale-95">
+              +1 Drop
+            </button>
+            <button id="btnSwirl" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-all active:scale-95">
+              Swirl
+            </button>
+          </div>
+        </div>
+
+        <!-- Draggable / Clickable Reagents & Apparatus Shelf -->
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Reagents & Apparatus Shelf (Drag onto Glassware or Click)
+          </div>
+          <div id="reagentShelfGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- OBSERVATION TABLE (MANUAL / AUTO), GRAPH & 4-DECIMAL CALCULATION -->
+      <div class="space-y-3">
+        <!-- View Switcher Tabs -->
+        <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 w-fit">
+          <button data-tab="table" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950">
+            Observation Table
+          </button>
+          <button data-tab="graph" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">
+            Graph Plotter
+          </button>
+          <button data-tab="calc" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">
+            4-Decimal Calculation
+          </button>
+        </div>
+
+        <!-- TAB 1: OBSERVATION TABLE (MANUAL & AUTO ENTRY) -->
+        <div id="panelTable" class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
+              <button id="btnCaptureAuto" class="px-2.5 py-1 rounded-md font-semibold bg-slate-800 text-white">
+                Auto-Capture
+              </button>
+              <button id="btnCaptureManual" class="px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white">
+                Manual Entry
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="manualInputGroup" class="hidden flex items-center gap-1.5">
+                <input id="manualValInput" type="number" step="0.01" placeholder="Enter reading..." class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-white w-36 focus:outline-none focus:border-sky-400" />
+              </div>
+              <button id="btnRecordReading" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-all active:scale-95">
+                Record Reading
+              </button>
+              <button id="btnClearTable" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead id="obsTableHead" class="bg-slate-950/90 border-b border-slate-800 text-slate-300 font-semibold"></thead>
+              <tbody id="obsTableBody" class="divide-y divide-slate-800/80 font-mono text-sky-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: EVEN-SCALED ENGINEERING GRAPH PLOTTER -->
+        <div id="panelGraph" class="hidden glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Even-Numbered Axis Scale</div>
+              <h3 id="graphTitleText" class="text-sm font-bold text-white"></h3>
+            </div>
+            <div id="graphHighlightBadge" class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-xs font-mono font-semibold text-emerald-300"></div>
+          </div>
+          <div class="bg-slate-950 rounded-xl border border-slate-800 p-2">
+            <canvas id="graphCanvas" class="w-full h-[290px] block"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 3: 4-DECIMAL PRECISION CALCULATION WORKBENCH -->
+        <div id="panelCalc" class="hidden glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="text-sm font-bold text-white">Step-by-Step Calculation (4 Decimal Places)</h3>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-400">0.0000</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-300">
+            <div class="text-[10px] font-sans font-bold uppercase text-slate-500 mb-1">Principle & Formula</div>
+            <div id="calcFormulaText" class="text-sky-300"></div>
+          </div>
+          <div id="calcStepsList" class="space-y-1.5 text-xs font-mono text-slate-200"></div>
+          <div id="calcFinalResult" class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: LIVE PROCEDURE CHECKER & STEP PROTOCOL -->
+    <aside class="lg:col-span-3 flex flex-col gap-3">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200">Procedure Checker</h3>
+          <span id="checkerScoreBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700">
+            0%
+          </span>
+        </div>
+        <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+          <div id="checkerProgressBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="checkerListContainer" class="space-y-2"></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Procedure Steps</div>
+        <ol id="protocolStepsList" class="space-y-2 text-xs text-slate-300"></ol>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ======================================================================
+       VANILLA JAVASCRIPT SIMULATION ENGINE (ALL 19 EXPERIMENTS)
+       ====================================================================== -->
+  <script>
+    /**
+     * Complete Catalog of All 19 Chemistry Laboratory Experiments
+     */
+    const EXPERIMENTS = [
+      {
+        id: 'exp1',
+        num: 1,
+        title: 'Total Hardness of Water by EDTA Method',
+        shortTitle: 'Total Hardness of Water (EDTA)',
+        type: 'titration',
+        burette: { id: 'edta', name: 'EDTA (0.01 M)', color: [56, 189, 248, 0.55] },
+        variants: [
+          { id: 'std', label: 'Std. Hard Water (1 mg/mL)', ep: 20.0 },
+          { id: 'unkA', label: 'Sample Unknown A', ep: 14.6 },
+          { id: 'unkB', label: 'Sample Unknown B', ep: 23.8 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'edta', short: 'EDTA (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [56, 189, 248, 0.55] },
+          { id: 'sample', short: '20 mL Water (P.S.)', role: 'Ca2+/Mg2+ Sample', target: 'flask', vol: 20, color: [125, 211, 252, 0.35] },
+          { id: 'buf10', short: 'Buffer pH 10 (5 mL)', role: 'NH4Cl + NH4OH', target: 'flask', vol: 5, color: [148, 163, 184, 0.4] },
+          { id: 'ebt', short: 'EBT Indicator', role: 'Wine Red -> Blue', target: 'flask', vol: 0.2, color: [225, 29, 72, 0.9] }
+        ],
+        aim: 'To estimate the total hardness of given water samples (Unknown A & B) complexometrically using standard EDTA.',
+        endpointText: 'Wine Red → Crisp Steel Blue (at pH 10)',
+        equation: 'M-EBT (Wine Red) + EDTA → M-EDTA (Colorless) + EBT (Steel Blue)  |  Eq. Wt. CaCO3 = 100',
+        headers: ['Trial', 'Sample', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'Titre (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette and conical flask with distilled water' },
+          { act: 'burette', id: 'edta', text: 'Fill burette with EDTA solution up to 0.00 mL mark' },
+          { act: 'flask', id: 'sample', text: 'Pipette 20.0 mL water sample into the conical flask' },
+          { act: 'flask', id: 'buf10', text: 'Add 5.0 mL Ammonia buffer (pH 10)' },
+          { act: 'flask', id: 'ebt', text: 'Add 3 drops of Eriochrome Black-T (Wine red color)' },
+          { act: 'titrate', text: 'Titrate with EDTA until wine red changes to steel blue' }
+        ]
+      },
+      {
+        id: 'exp2',
+        num: 2,
+        title: 'Estimation of Zinc by EDTA Complexometry',
+        shortTitle: 'Estimation of Zinc (EDTA)',
+        type: 'titration',
+        burette: { id: 'edta', name: 'EDTA Solution', color: [56, 189, 248, 0.55] },
+        variants: [
+          { id: 'std', label: 'Std. Zn2+ (0.01 M)', ep: 19.6 },
+          { id: 'sample', label: 'Sample Zn2+ Solution', ep: 18.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'edta', short: 'EDTA (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [56, 189, 248, 0.55] },
+          { id: 'sample', short: '20 mL Zn2+ (P.S.)', role: 'Zinc Solution', target: 'flask', vol: 20, color: [165, 180, 252, 0.38] },
+          { id: 'buf10', short: 'Buffer pH 10 (5 mL)', role: 'Maintains pH 10', target: 'flask', vol: 5, color: [148, 163, 184, 0.4] },
+          { id: 'ebt', short: 'EBT Indicator', role: 'Wine Red -> Blue', target: 'flask', vol: 0.2, color: [225, 29, 72, 0.9] }
+        ],
+        aim: 'To determine the mass of Zinc present in 100 mL of the given solution using standardized EDTA.',
+        endpointText: 'Wine Red → Steel Blue',
+        equation: 'Zn-EBT (Wine Red) + EDTA → Zn-EDTA + EBT (Steel Blue)  |  At. Wt. Zn = 65.38',
+        headers: ['Trial', 'Solution', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'EDTA Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette and conical flask cleanly' },
+          { act: 'burette', id: 'edta', text: 'Fill burette with EDTA solution to 0.00 mL' },
+          { act: 'flask', id: 'sample', text: 'Pipette 20.0 mL Zn2+ solution into conical flask' },
+          { act: 'flask', id: 'buf10', text: 'Add 5.0 mL pH 10 basic buffer' },
+          { act: 'flask', id: 'ebt', text: 'Add 3 drops EBT indicator (Wine red)' },
+          { act: 'titrate', text: 'Titrate with EDTA to crisp steel blue end point' }
+        ]
+      },
+      {
+        id: 'exp3',
+        num: 3,
+        title: 'Estimation of Nickel by EDTA Back-Titration',
+        shortTitle: 'Estimation of Nickel (Back-Titration)',
+        type: 'titration',
+        burette: { id: 'std_zn', name: 'Std. Zn2+ (0.01 M)', color: [96, 165, 250, 0.55] },
+        variants: [
+          { id: 'blank', label: 'Blank (40 mL EDTA)', ep: 39.2 },
+          { id: 'sample', label: 'Ni2+ + 40 mL EDTA', ep: 21.4 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'std_zn', short: 'Std. Zn2+ (B.S.)', role: 'Back-Titrant', target: 'burette', vol: 50, color: [96, 165, 250, 0.55] },
+          { id: 'ni_edta', short: 'Ni2+ + 40 mL EDTA', role: 'Unreacted EDTA', target: 'flask', vol: 30, color: [52, 211, 153, 0.55] },
+          { id: 'buf10', short: 'Buffer pH 10 (5 mL)', role: 'Maintains pH 10', target: 'flask', vol: 5, color: [148, 163, 184, 0.4] },
+          { id: 'ebt', short: 'EBT Indicator', role: 'Steel Blue -> Wine Red', target: 'flask', vol: 0.2, color: [37, 99, 235, 0.9] }
+        ],
+        aim: 'To estimate the amount of Nickel (II) by complexometric back-titration of excess EDTA against standard Zn2+.',
+        endpointText: 'Steel Blue → Wine Red',
+        equation: 'Ni2+ + EDTA(excess) → [Ni-EDTA]2- + EDTA(free)  |  EDTA(free) + Zn2+ + EBT → Zn-EBT (Wine Red)',
+        headers: ['Trial', 'Mixture', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'Zn2+ Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with Std. Zn2+ and clean flask' },
+          { act: 'burette', id: 'std_zn', text: 'Fill burette with 0.01 M Std. Zn2+ to 0.00 mL' },
+          { act: 'flask', id: 'ni_edta', text: 'Take 20 mL Ni2+ sample + 40 mL excess EDTA' },
+          { act: 'flask', id: 'buf10', text: 'Add 5.0 mL pH 10 buffer solution' },
+          { act: 'flask', id: 'ebt', text: 'Add EBT indicator (Turns steel blue due to free EDTA)' },
+          { act: 'titrate', text: 'Back-titrate excess EDTA with Zn2+ until Wine Red appears' }
+        ]
+      },
+      {
+        id: 'exp4',
+        num: 4,
+        title: 'Estimation of Aluminium by EDTA Back-Titration',
+        shortTitle: 'Estimation of Aluminium (Back-Titration)',
+        type: 'titration',
+        burette: { id: 'std_zn', name: 'Std. Zn2+ (0.01 M)', color: [96, 165, 250, 0.55] },
+        variants: [
+          { id: 'sample', label: 'Al3+ + 40 mL EDTA (pH 5)', ep: 18.6 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'std_zn', short: 'Std. Zn2+ (B.S.)', role: 'Back-Titrant', target: 'burette', vol: 50, color: [96, 165, 250, 0.55] },
+          { id: 'al_edta', short: '20 mL Al3+ + 40 mL EDTA', role: 'Boiled & Cooled', target: 'flask', vol: 30, color: [226, 232, 240, 0.45] },
+          { id: 'buf5', short: 'Acetate Buffer pH 5', role: 'Maintains pH 5', target: 'flask', vol: 10, color: [253, 224, 71, 0.4] },
+          { id: 'dmn', short: "3,3'-Dimethylnaphthidine", role: 'Colorless -> Pink', target: 'flask', vol: 0.3, color: [244, 63, 94, 0.85] }
+        ],
+        aim: 'To estimate Aluminium by adding excess EDTA, boiling to complex Al3+, and back-titrating unreacted EDTA at pH 5.',
+        endpointText: 'Colorless / Pale Green → Appearance of Pink',
+        equation: 'Al3+ + EDTA(excess) → [Al-EDTA]-  |  Back-titrate excess EDTA with Zn2+ at pH 5 (At. Wt. Al = 26.98)',
+        headers: ['Trial', 'Sample', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'Zn2+ Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette and conical flask cleanly' },
+          { act: 'burette', id: 'std_zn', text: 'Fill burette with 0.01 M Std. Zn2+ to 0.00 mL' },
+          { act: 'flask', id: 'al_edta', text: 'Transfer boiled & cooled (20 mL Al3+ + 40 mL EDTA)' },
+          { act: 'flask', id: 'buf5', text: 'Add 10 mL Acetate Buffer (pH 5)' },
+          { act: 'flask', id: 'dmn', text: "Add 3,3'-dimethylnaphthidine + ferro/ferricyanide indicator" },
+          { act: 'titrate', text: 'Titrate with Zn2+ until sharp Pink color appears' }
+        ]
+      },
+      {
+        id: 'exp5',
+        num: 5,
+        title: 'Estimation of Available Chlorine in Bleaching Powder',
+        shortTitle: 'Available Chlorine in Bleaching Powder',
+        type: 'titration',
+        burette: { id: 'thio', name: 'Na2S2O3 (0.1 N)', color: [103, 232, 249, 0.5] },
+        variants: [
+          { id: 'std', label: 'Std. K2Cr2O7 (0.1 N)', ep: 20.0 },
+          { id: 'sample', label: 'Bleaching Powder Extract', ep: 16.4 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'thio', short: 'Na2S2O3 (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [103, 232, 249, 0.5] },
+          { id: 'sample', short: '20 mL Sample / K2Cr2O7', role: 'Analyte', target: 'flask', vol: 20, color: [251, 146, 60, 0.72] },
+          { id: 'acid', short: '10 mL Dil. H2SO4 / Acetic', role: 'Acid Medium', target: 'flask', vol: 10, color: [226, 232, 240, 0.4] },
+          { id: 'ki', short: '5 mL 10% KI', role: 'Liberates Brown I2', target: 'flask', vol: 5, color: [180, 83, 9, 0.88] },
+          { id: 'starch', short: 'Starch (At Pale Yellow)', role: 'Deep Blue -> Colorless', target: 'flask', vol: 1, color: [37, 99, 235, 0.92] }
+        ],
+        aim: 'To determine the percentage of available chlorine in the given bleaching powder sample iodometrically.',
+        endpointText: 'Deep Blue (with Starch) → Colorless',
+        equation: 'CaOCl2 + 2CH3COOH + 2KI → I2 + 2KCl + Ca(CH3COO)2 + H2O  |  I2 + 2Na2S2O3 → Na2S4O6 + 2NaI',
+        headers: ['Trial', 'Solution', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'Na2S2O3 (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with Na2S2O3 and clean conical flask' },
+          { act: 'burette', id: 'thio', text: 'Fill burette with Na2S2O3 up to 0.00 mL mark' },
+          { act: 'flask', id: 'sample', text: 'Pipette 20.0 mL K2Cr2O7 / Bleaching powder solution' },
+          { act: 'flask', id: 'acid', text: 'Add 10 mL dil. H2SO4 (or 5 mL glacial acetic acid)' },
+          { act: 'flask', id: 'ki', text: 'Add 5 mL 10% KI (Liberates dark brown I2)' },
+          { act: 'titrate_partial', stopBefore: 2.2, text: 'Titrate with Na2S2O3 until brown fades to pale yellow' },
+          { act: 'flask', id: 'starch', text: 'Add 1 mL Starch indicator at pale yellow → Deep Blue' },
+          { act: 'titrate', text: 'Continue drop-by-drop until Deep Blue turns Colorless' }
+        ]
+      },
+      {
+        id: 'exp6',
+        num: 6,
+        title: 'Estimation of Chemical Oxygen Demand (COD) of Water',
+        shortTitle: 'Chemical Oxygen Demand (COD)',
+        type: 'titration',
+        burette: { id: 'fas', name: 'Std. FAS (0.1 N)', color: [52, 211, 153, 0.55] },
+        variants: [
+          { id: 'blank', label: 'Blank Titration (V_blank)', ep: 24.8 },
+          { id: 'sample', label: 'Refluxed Sample (V_sample)', ep: 16.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'fas', short: 'Std. FAS 0.1 N (B.S.)', role: 'Ferrous Titrant', target: 'burette', vol: 50, color: [52, 211, 153, 0.55] },
+          { id: 'reflux', short: 'Refluxed K2Cr2O7 Mix', role: '20 mL Sample + Cr2O7', target: 'flask', vol: 30, color: [249, 115, 22, 0.8] },
+          { id: 'ferroin', short: 'Ferroin Indicator', role: 'Blue-Green -> Red-Brown', target: 'flask', vol: 0.2, color: [20, 184, 166, 0.9] }
+        ],
+        aim: 'To estimate the Chemical Oxygen Demand (COD) of an effluent water sample by open-reflux dichromate method.',
+        endpointText: 'Blue-Green → Sharp Reddish-Brown',
+        equation: 'COD (mg/L) = ((V_blank − V_sample) × N_FAS × 8 × 1000) / V_sample_taken',
+        headers: ['Trial', 'Titration', 'Vol (mL)', 'Initial (mL)', 'Final (mL)', 'FAS Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with 0.1 N FAS and clean conical flask' },
+          { act: 'burette', id: 'fas', text: 'Fill burette with standard FAS solution to 0.00 mL' },
+          { act: 'flask', id: 'reflux', text: 'Transfer cooled refluxed dichromate mixture into flask' },
+          { act: 'flask', id: 'ferroin', text: 'Add 3 drops Ferroin indicator (Turns blue-green)' },
+          { act: 'titrate', text: 'Titrate with FAS until sharp reddish-brown appears' }
+        ]
+      },
+      {
+        id: 'exp7',
+        num: 7,
+        title: 'Determination of Alkalinity of Water',
+        shortTitle: 'Alkalinity of Water',
+        type: 'titration',
+        burette: { id: 'hcl', name: 'Standard HCl (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'std', label: 'Std. Na2CO3 (0.1 N)', ep1: 10.0, ep2: 20.0, ep: 20.0 },
+          { id: 'sample', label: 'Water Sample (50 mL)', ep1: 6.4, ep2: 18.2, ep: 18.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'hcl', short: 'Std. HCl 0.1 N (B.S.)', role: 'Acid Titrant', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'sample', short: 'Water / Na2CO3 Sample', role: 'Alkaline Analyte', target: 'flask', vol: 25, color: [186, 230, 253, 0.35] },
+          { id: 'phen', short: 'Phenolphthalein', role: 'Pink -> Colorless (V1)', target: 'flask', vol: 0.2, color: [236, 72, 153, 0.9] },
+          { id: 'mo', short: 'Methyl Orange', role: 'Yellow -> Red (V2)', target: 'flask', vol: 0.2, color: [250, 204, 21, 0.9] }
+        ],
+        aim: 'To determine Phenolphthalein alkalinity (P) and Total Methyl Orange alkalinity (M) of the given water sample.',
+        endpointText: 'V1: Pink → Colorless | V2: Yellow → Red-Orange',
+        equation: 'P = (V1 × N × 50 × 1000) / V_sample  |  M = (V2 × N × 50 × 1000) / V_sample',
+        headers: ['Trial', 'Sample', 'Vol (mL)', 'Initial (mL)', 'P-End V1 (mL)', 'M-End V2 (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with HCl and clean conical flask' },
+          { act: 'burette', id: 'hcl', text: 'Fill burette with standard HCl up to 0.00 mL' },
+          { act: 'flask', id: 'sample', text: 'Pipette alkaline water sample into conical flask' },
+          { act: 'flask', id: 'phen', text: 'Add 2 drops Phenolphthalein indicator (Pink color)' },
+          { act: 'titrate_v1', text: 'Titrate with HCl until Pink disappears → Record V1' },
+          { act: 'flask', id: 'mo', text: 'Add 2 drops Methyl Orange to same flask (Yellow color)' },
+          { act: 'titrate', text: 'Continue titrating until Yellow turns Red → Record V2' }
+        ]
+      },
+      {
+        id: 'exp8',
+        num: 8,
+        title: 'Determination of pH of a Solution by pH-Metric Titration',
+        shortTitle: 'pH-Metric Titration (HCl vs NaOH)',
+        type: 'phmeter',
+        burette: { id: 'naoh', name: 'Std. NaOH (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'hcl1', label: 'HCl Sample A (~10.0 mL)', ep: 10.0 },
+          { id: 'hcl2', label: 'HCl Sample B (~12.4 mL)', ep: 12.4 }
+        ],
+        reagents: [
+          { id: 'cal_ph', short: 'Calibrate pH 4.0 & 7.0', role: 'Standardize Meter', target: 'meter', vol: 0, color: [16, 185, 129, 0.65] },
+          { id: 'naoh', short: 'Std. NaOH 0.1 N (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'hcl', short: '20 mL HCl Solution', role: 'Strong Acid', target: 'flask', vol: 20, color: [147, 197, 253, 0.4] },
+          { id: 'water', short: '30 mL Distilled Water', role: 'Submerge Electrode', target: 'flask', vol: 30, color: [186, 230, 253, 0.35] }
+        ],
+        aim: 'To determine the strength of HCl by pH-metric titration against standard NaOH using the 2nd derivative curve (ΔpH/ΔV vs Mean Volume).',
+        endpointText: 'Sharp peak in ΔpH/ΔV vs. Mean Volume of NaOH graph',
+        equation: 'HCl + NaOH → NaCl + H2O  |  Strength (g/L) = N_HCl × 36.46',
+        graphCfg: { title: '2nd Derivative Curve: ΔpH / ΔV vs. Mean Volume of NaOH', xLabel: 'Mean Volume of NaOH (mL)', yLabel: 'ΔpH / ΔV', kind: 'deriv_ph' },
+        headers: ['Vol NaOH (mL)', 'pH', 'ΔV (mL)', 'ΔpH', 'Mean Vol (mL)', 'ΔpH / ΔV'],
+        steps: [
+          { act: 'calibrate', id: 'cal_ph', text: 'Calibrate pH meter using standard pH 7.0 & 4.0 buffers' },
+          { act: 'burette', id: 'naoh', text: 'Fill burette with standard 0.1 N NaOH to 0.00 mL' },
+          { act: 'flask', id: 'hcl', text: 'Pipette 20.0 mL HCl into 100 mL beaker' },
+          { act: 'flask', id: 'water', text: 'Add 30.0 mL distilled water to dip glass electrode' },
+          { act: 'titrate_steps', text: 'Add NaOH in increments, log pH, and plot ΔpH/ΔV vs Mean Vol' }
+        ]
+      },
+      {
+        id: 'exp9',
+        num: 9,
+        title: 'Determination of Single Electrode Potential & Electrochemical Cell',
+        shortTitle: 'Single Electrode Potential',
+        type: 'cell',
+        variants: [
+          { id: 'cu01', label: 'Cu / CuSO4 (0.1 M) vs SCE', metal: 'Cu', conc: 0.1, eCell: 0.0664, eElec: 0.3104, color: [37, 99, 235, 0.72] },
+          { id: 'cu001', label: 'Cu / CuSO4 (0.01 M) vs SCE', metal: 'Cu', conc: 0.01, eCell: 0.0369, eElec: 0.2809, color: [59, 130, 246, 0.55] },
+          { id: 'zn01', label: 'Zn / ZnSO4 (0.1 M) vs SCE', metal: 'Zn', conc: 0.1, eCell: 1.0336, eElec: -0.7896, color: [148, 163, 184, 0.45] },
+          { id: 'zn001', label: 'Zn / ZnSO4 (0.01 M) vs SCE', metal: 'Zn', conc: 0.01, eCell: 1.0631, eElec: -0.8191, color: [203, 213, 225, 0.38] }
+        ],
+        reagents: [
+          { id: 'cal_emf', short: 'Calibrate 1.018 V', role: 'Standard Weston Cell', target: 'meter', vol: 0, color: [245, 158, 11, 0.7] },
+          { id: 'elec', short: '50 mL Electrolyte', role: 'CuSO4 or ZnSO4', target: 'flask', vol: 50, color: [37, 99, 235, 0.7] },
+          { id: 'bridge', short: 'KCl Salt Bridge', role: 'Connects Half-Cells', target: 'cell', vol: 0, color: [226, 232, 240, 0.85] },
+          { id: 'strip', short: 'Metal Electrode (Cu/Zn)', role: 'Working Electrode', target: 'cell', vol: 0, color: [217, 119, 6, 0.9] }
+        ],
+        aim: 'To determine the single electrode potential of Cu and Zn electrodes at different concentrations using Saturated Calomel Electrode (ESCE = 0.244 V).',
+        endpointText: 'Digital EMF Reading (V) vs. Saturated Calomel Electrode',
+        equation: 'E_Cu = E_SCE + E_cell  |  E_Zn = E_SCE − E_cell  (E_SCE = 0.2440 V)',
+        headers: ['Half-Cell', 'Conc (M)', 'E_cell (V)', 'E_SCE (V)', 'E_elec (V)', 'Theoretical (V)'],
+        steps: [
+          { act: 'calibrate', id: 'cal_emf', text: 'Standardize potentiometer to 1.018 V' },
+          { act: 'flask', id: 'elec', text: 'Fill half-cell beaker with 50 mL metal salt electrolyte' },
+          { act: 'cell', id: 'bridge', text: 'Insert KCl agar-agar salt bridge between beakers' },
+          { act: 'cell', id: 'strip', text: 'Dip cleaned metal electrode and record E_cell (V)' }
+        ]
+      },
+      {
+        id: 'exp10',
+        num: 10,
+        title: 'Estimation of Iron (II) by Potentiometric Redox Titration',
+        shortTitle: 'Potentiometry (Fe2+ vs K2Cr2O7)',
+        type: 'potentiometer',
+        burette: { id: 'k2cr2o7', name: 'Std. K2Cr2O7 (0.1 N)', color: [249, 115, 22, 0.85] },
+        variants: [
+          { id: 'fe1', label: 'Fe2+ Sample A (~9.6 mL)', ep: 9.6 },
+          { id: 'fe2', label: 'Fe2+ Sample B (~11.2 mL)', ep: 11.2 }
+        ],
+        reagents: [
+          { id: 'cal_emf', short: 'Calibrate 1.018 V', role: 'Standardize Meter', target: 'meter', vol: 0, color: [245, 158, 11, 0.7] },
+          { id: 'k2cr2o7', short: 'K2Cr2O7 0.1 N (B.S.)', role: 'Orange Titrant', target: 'burette', vol: 50, color: [249, 115, 22, 0.85] },
+          { id: 'fe2', short: '10 mL Fe2+ Solution', role: 'Ferrous Analyte', target: 'flask', vol: 10, color: [167, 243, 208, 0.55] },
+          { id: 'h2so4', short: '20 mL Dil. H2SO4', role: 'Acid Medium', target: 'flask', vol: 20, color: [186, 230, 253, 0.35] }
+        ],
+        aim: 'To estimate the amount of Iron (II) present in 100 mL of solution potentiometrically using standard K2Cr2O7.',
+        endpointText: 'Sharp peak in ΔE/ΔV vs. Average Volume of K2Cr2O7 graph',
+        equation: '6Fe2+ + Cr2O7(2-) + 14H+ → 6Fe3+ + 2Cr3+ + 7H2O  |  Eq. Wt. Fe2+ = 55.85',
+        graphCfg: { title: 'Differential Curve: ΔE / ΔV vs. Average Volume of K2Cr2O7', xLabel: 'Average Volume of K2Cr2O7 (mL)', yLabel: 'ΔE / ΔV (mV/mL)', kind: 'deriv_emf' },
+        headers: ['Vol K2Cr2O7 (mL)', 'EMF (mV)', 'ΔV (mL)', 'ΔE (mV)', 'Avg Vol (mL)', 'ΔE / ΔV'],
+        steps: [
+          { act: 'calibrate', id: 'cal_emf', text: 'Calibrate potentiometer against 1.018 V standard cell' },
+          { act: 'burette', id: 'k2cr2o7', text: 'Fill burette with standard 0.1 N K2Cr2O7 to 0.00 mL' },
+          { act: 'flask', id: 'fe2', text: 'Pipette 10.0 mL Fe2+ solution into beaker' },
+          { act: 'flask', id: 'h2so4', text: 'Add 20.0 mL dil. H2SO4 and immerse Pt + Calomel electrodes' },
+          { act: 'titrate_steps', text: 'Add K2Cr2O7 stepwise, log EMF (mV), and plot ΔE/ΔV vs Avg Vol' }
+        ]
+      },
+      {
+        id: 'exp11',
+        num: 11,
+        title: 'Determination of Concentration of Analyte Using Nernst Equation',
+        shortTitle: 'Nernst Equation (Concentration Cell)',
+        type: 'cell',
+        variants: [
+          { id: 'unk1', label: 'Unknown Cu2+ Cell 1', metal: 'Cu', conc: 0.005, eCell: 0.0384, eElec: 0.2720, color: [59, 130, 246, 0.52] },
+          { id: 'unk2', label: 'Unknown Cu2+ Cell 2', metal: 'Cu', conc: 0.025, eCell: 0.0178, eElec: 0.2926, color: [37, 99, 235, 0.65] }
+        ],
+        reagents: [
+          { id: 'cal_emf', short: 'Calibrate 1.018 V', role: 'Zero Potentiometer', target: 'meter', vol: 0, color: [245, 158, 11, 0.7] },
+          { id: 'elec', short: '50 mL Unknown Cu2+', role: 'Dilute Half-Cell', target: 'flask', vol: 50, color: [59, 130, 246, 0.55] },
+          { id: 'bridge', short: 'KNO3 Salt Bridge', role: 'Ion Transport', target: 'cell', vol: 0, color: [226, 232, 240, 0.85] },
+          { id: 'strip', short: 'Pure Copper Strips', role: 'Cu | Cu2+(C1) || Cu2+(0.1M) | Cu', target: 'cell', vol: 0, color: [217, 119, 6, 0.9] }
+        ],
+        aim: 'To determine the unknown concentration of Cu2+ ions by constructing a concentration cell and applying the Nernst equation.',
+        endpointText: 'Concentration Cell EMF (V) → Solve for C1',
+        equation: 'E_cell = (0.0591 / n) log (C2 / C1)  where n = 2, C2 = 0.1000 M',
+        headers: ['System', 'Known C2 (M)', 'Observed E_cell (V)', 'log(C2/C1)', 'Unknown C1 (M)', 'Unit'],
+        steps: [
+          { act: 'calibrate', id: 'cal_emf', text: 'Standardize potentiometer to 1.018 V' },
+          { act: 'flask', id: 'elec', text: 'Take 50 mL unknown Cu2+ solution in anode beaker' },
+          { act: 'cell', id: 'bridge', text: 'Bridge unknown half-cell with 0.1 M CuSO4 reference cell' },
+          { act: 'cell', id: 'strip', text: 'Immerse Cu electrodes and measure E_cell to compute C1' }
+        ]
+      },
+      {
+        id: 'exp12',
+        num: 12,
+        title: 'Conductometric Titration: Strong Acid (HCl) vs Strong Base (NaOH)',
+        shortTitle: 'Conductometry (HCl vs NaOH)',
+        type: 'conductometer',
+        burette: { id: 'naoh', name: 'Std. NaOH (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'hcl_strong', label: '20 mL HCl vs 0.1 N NaOH', ep: 10.0, acidKind: 'strong' }
+        ],
+        reagents: [
+          { id: 'cal_cond', short: 'Calibrate (0.1 M KCl)', role: 'Set Cell Constant', target: 'meter', vol: 0, color: [56, 189, 248, 0.65] },
+          { id: 'naoh', short: 'Std. NaOH 0.1 N (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'hcl_mix', short: '20 mL HCl + 30 mL Water', role: 'Dip Conductivity Cell', target: 'flask', vol: 50, color: [125, 211, 252, 0.42] }
+        ],
+        aim: 'To determine the strength of strong acid (HCl) by conductometric titration against standard NaOH.',
+        endpointText: 'V-shaped intersection of falling H+ branch & rising OH- branch',
+        equation: 'H+ + Cl- + Na+ + OH- → Na+ + Cl- + H2O  |  N_HCl = (V_eq × 0.1000) / 20.0000',
+        graphCfg: { title: 'Conductance (mS/cm) vs. Volume of NaOH (mL)', xLabel: 'Volume of NaOH (mL)', yLabel: 'Conductance (mS/cm)', kind: 'cond_strong' },
+        headers: ['Vol NaOH (mL)', 'Conductance (mS/cm)', 'Branch'],
+        steps: [
+          { act: 'calibrate', id: 'cal_cond', text: 'Calibrate conductivity meter using 0.1 M KCl solution' },
+          { act: 'burette', id: 'naoh', text: 'Fill burette with standard 0.1 N NaOH to 0.00 mL' },
+          { act: 'flask', id: 'hcl_mix', text: 'Take 20 mL HCl + 30 mL distilled water in beaker' },
+          { act: 'titrate_steps', text: 'Add NaOH in 1.0 mL steps and record Conductance (mS/cm)' }
+        ]
+      },
+      {
+        id: 'exp13',
+        num: 13,
+        title: 'Conductometric Titration: Weak Acid (CH3COOH) vs Strong Base',
+        shortTitle: 'Conductometry (CH3COOH vs NaOH)',
+        type: 'conductometer',
+        burette: { id: 'naoh', name: 'Std. NaOH (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'weak_acid', label: 'CH3COOH vs NaOH', ep: 10.4, acidKind: 'weak' },
+          { id: 'weak_base', label: 'HCl vs Weak Base (NaHCO3)', ep: 11.0, acidKind: 'weakbase' }
+        ],
+        reagents: [
+          { id: 'cal_cond', short: 'Calibrate (0.1 M KCl)', role: 'Set Cell Constant', target: 'meter', vol: 0, color: [56, 189, 248, 0.65] },
+          { id: 'naoh', short: 'Titrant (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'acid_mix', short: '20 mL Acid + 30 mL Water', role: 'Dip Conductivity Cell', target: 'flask', vol: 50, color: [167, 243, 208, 0.42] }
+        ],
+        aim: 'To determine the equivalence point of weak acid (CH3COOH) vs NaOH (and strong acid vs weak base) conductometrically.',
+        endpointText: 'Intersection of buffer-rise branch & steep excess OH- branch',
+        equation: 'CH3COOH + Na+ + OH- → CH3COO- + Na+ + H2O',
+        graphCfg: { title: 'Conductance (mS/cm) vs. Titrant Volume (mL)', xLabel: 'Volume Added (mL)', yLabel: 'Conductance (mS/cm)', kind: 'cond_weak' },
+        headers: ['Vol Added (mL)', 'Conductance (mS/cm)', 'Region'],
+        steps: [
+          { act: 'calibrate', id: 'cal_cond', text: 'Calibrate conductivity meter with 0.1 M KCl' },
+          { act: 'burette', id: 'naoh', text: 'Fill burette with standard titrant to 0.00 mL' },
+          { act: 'flask', id: 'acid_mix', text: 'Take 20 mL acid + 30 mL water in beaker with Pt cell' },
+          { act: 'titrate_steps', text: 'Add titrant stepwise, record Conductance, & locate intersection' }
+        ]
+      },
+      {
+        id: 'exp14',
+        num: 14,
+        title: 'Determination of Acid Value of Oil',
+        shortTitle: 'Acid Value of Oil',
+        type: 'titration',
+        burette: { id: 'naoh', name: 'Std. NaOH (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'std', label: 'Std. Oxalic Acid (0.1 N)', ep: 10.0 },
+          { id: 'oil', label: '5 g Oil + 10 mL 95% Alcohol', ep: 4.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Alcohol Rinse', role: 'Dry Flask', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'naoh', short: 'Std. NaOH 0.1 N (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'oil_sol', short: '5 g Oil + 95% Alcohol', role: 'Dissolved Free Fatty Acid', target: 'flask', vol: 15, color: [253, 224, 71, 0.65] },
+          { id: 'phen', short: 'Phenolphthalein', role: 'Colorless -> Pale Pink', target: 'flask', vol: 0.2, color: [244, 114, 182, 0.9] }
+        ],
+        aim: 'To determine the Acid Value (mg of KOH required to neutralize free fatty acids in 1 g of oil) of the given oil sample.',
+        endpointText: 'Yellowish / Colorless → Permanent Pale Pink',
+        equation: 'Acid Value = (V_NaOH × N_NaOH × 56.11) / Weight of Oil (g)',
+        headers: ['Trial', 'Sample', 'Wt / Vol', 'Initial (mL)', 'Final (mL)', 'NaOH Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Ensure conical flask is clean and moisture-free' },
+          { act: 'burette', id: 'naoh', text: 'Fill burette with standard 0.1 N NaOH to 0.00 mL' },
+          { act: 'flask', id: 'oil_sol', text: 'Add 5.0 g oil dissolved in 10 mL hot neutralized 95% alcohol' },
+          { act: 'flask', id: 'phen', text: 'Add 3 drops Phenolphthalein indicator' },
+          { act: 'titrate', text: 'Titrate with NaOH until permanent pale pink appears' }
+        ]
+      },
+      {
+        id: 'exp15',
+        num: 15,
+        title: 'Determination of Iodine Value of Oil (Hanus Method)',
+        shortTitle: 'Iodine Value of Oil (Hanus)',
+        type: 'titration',
+        burette: { id: 'thio', name: 'Na2S2O3 (0.1 N)', color: [103, 232, 249, 0.5] },
+        variants: [
+          { id: 'blank', label: 'Blank (Hanus + KI)', ep: 24.6 },
+          { id: 'oil', label: '0.1 g Oil + Hanus + KI', ep: 14.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean Iodine Flask', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'thio', short: 'Na2S2O3 0.1 N (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [103, 232, 249, 0.5] },
+          { id: 'hanus_mix', short: 'Oil + CHCl3 + Hanus (1 hr)', role: 'Halogenated Oil', target: 'flask', vol: 25, color: [180, 83, 9, 0.85] },
+          { id: 'ki_w', short: '20 mL KI + 100 mL Water', role: 'Liberates Unreacted I2', target: 'flask', vol: 25, color: [217, 119, 6, 0.82] },
+          { id: 'starch', short: 'Starch (At Pale Yellow)', role: 'Deep Blue -> Colorless', target: 'flask', vol: 1, color: [37, 99, 235, 0.92] }
+        ],
+        aim: 'To determine the degree of unsaturation (Iodine Value in g I2 / 100 g oil) of the given oil by Hanus method.',
+        endpointText: 'Deep Blue → Colorless',
+        equation: 'Iodine Value = ((V_blank − V_sample) × N_Na2S2O3 × 12.69) / Weight of Oil (g)',
+        headers: ['Trial', 'Flask Type', 'Wt Oil (g)', 'Initial (mL)', 'Final (mL)', 'Na2S2O3 (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with Na2S2O3 and clean glass-stoppered iodine flask' },
+          { act: 'burette', id: 'thio', text: 'Fill burette with standard 0.1 N Na2S2O3 to 0.00 mL' },
+          { act: 'flask', id: 'hanus_mix', text: 'Take 0.1 g oil + 15 mL CHCl3 + 10 mL Hanus reagent (kept 1 hr)' },
+          { act: 'flask', id: 'ki_w', text: 'Add 20 mL 10% KI + 100 mL distilled water' },
+          { act: 'titrate_partial', stopBefore: 2.0, text: 'Titrate with Na2S2O3 until brown fades to pale yellow' },
+          { act: 'flask', id: 'starch', text: 'Add 1 mL Starch indicator → Deep Blue' },
+          { act: 'titrate', text: 'Titrate drop-by-drop until Deep Blue turns Colorless' }
+        ]
+      },
+      {
+        id: 'exp16',
+        num: 16,
+        title: 'Adsorption of Oxalic Acid on Activated Charcoal',
+        shortTitle: 'Adsorption of Oxalic Acid',
+        type: 'titration',
+        burette: { id: 'naoh', name: 'Std. NaOH (0.1 N)', color: [186, 230, 253, 0.45] },
+        variants: [
+          { id: 'c05', label: '0.5 N Oxalic Acid Filtrate', ep: 21.4 },
+          { id: 'c025', label: '0.25 N Oxalic Acid Filtrate', ep: 10.2 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Distilled Rinse', role: 'Clean glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'naoh', short: 'Std. NaOH 0.1 N (B.S.)', role: 'Fill Burette', target: 'burette', vol: 50, color: [186, 230, 253, 0.45] },
+          { id: 'filtrate', short: '10 mL Acid Filtrate', role: 'After 2 g Charcoal', target: 'flask', vol: 10, color: [203, 213, 225, 0.4] },
+          { id: 'phen', short: 'Phenolphthalein', role: 'Colorless -> Pink', target: 'flask', vol: 0.2, color: [244, 114, 182, 0.9] }
+        ],
+        aim: 'To study the adsorption of oxalic acid on activated charcoal and verify Freundlich adsorption isotherm.',
+        endpointText: 'Colorless → Permanent Pale Pink',
+        equation: 'x / m = k · Ce^(1/n)  |  Ce = (V_NaOH × N_NaOH) / V_filtrate',
+        headers: ['Trial', 'Initial Acid', 'Filtrate (mL)', 'Initial (mL)', 'Final (mL)', 'NaOH Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse burette with 0.1 N NaOH and clean conical flask' },
+          { act: 'burette', id: 'naoh', text: 'Fill burette with standard 0.1 N NaOH to 0.00 mL' },
+          { act: 'flask', id: 'filtrate', text: 'Pipette 10 mL filtrate (after rejecting first 10–20 mL)' },
+          { act: 'flask', id: 'phen', text: 'Add 2 drops Phenolphthalein indicator' },
+          { act: 'titrate', text: 'Titrate with NaOH until permanent pale pink appears' }
+        ]
+      },
+      {
+        id: 'exp17',
+        num: 17,
+        title: 'Determination of Molecular Weight of a Polymer by Viscometry',
+        shortTitle: 'Molecular Weight of Polymer (Viscometry)',
+        type: 'viscometer',
+        variants: [
+          { id: 'c0', label: 'Pure Solvent (C = 0.0 g/dL)', conc: 0.0, flowTime: 24.0 },
+          { id: 'c1', label: 'Polymer (C = 0.2 g/dL)', conc: 0.2, flowTime: 28.4 },
+          { id: 'c2', label: 'Polymer (C = 0.4 g/dL)', conc: 0.4, flowTime: 33.6 },
+          { id: 'c3', label: 'Polymer (C = 0.6 g/dL)', conc: 0.6, flowTime: 39.6 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Solvent Rinse', role: 'Clean Ostwald Tube', target: 'viscometer', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'poly', short: '10 mL Test Solution', role: 'Fill Reservoir Bulb', target: 'viscometer', vol: 10, color: [56, 189, 248, 0.65] },
+          { id: 'suck', short: 'Suction Bulb (Mark A)', role: 'Draw Above Mark A', target: 'viscometer', vol: 0, color: [14, 165, 233, 0.8] }
+        ],
+        aim: 'To determine the viscosity-average molecular weight of a polymer using an Ostwald Viscometer.',
+        endpointText: 'Plot ηsp/C vs. C and extrapolate to C = 0 for Intrinsic Viscosity [η]',
+        equation: 'ηr = t / t0  |  ηsp = ηr − 1  |  [η] = K · M^α',
+        graphCfg: { title: 'Reduced Viscosity (ηsp / C) vs. Concentration (C)', xLabel: 'Concentration C (g/dL)', yLabel: 'ηsp / C (dL/g)', kind: 'visc' },
+        headers: ['Conc C (g/dL)', 'Flow Time t (s)', 'ηr = t/t0', 'ηsp = ηr - 1', 'ηsp / C (dL/g)'],
+        steps: [
+          { act: 'wash', text: 'Clean Ostwald viscometer with solvent and clamp vertically' },
+          { act: 'flask', id: 'poly', text: 'Pipette 10.0 mL solution into the wide arm lower bulb' },
+          { act: 'suck_visc', id: 'suck', text: 'Suck liquid above Mark A and time efflux from Mark A to B' }
+        ]
+      },
+      {
+        id: 'exp18',
+        num: 18,
+        title: 'Synthesis of Silver Nanoparticles by Chemical Reduction',
+        shortTitle: 'Synthesis of Silver Nanoparticles (AgNPs)',
+        type: 'titration',
+        burette: { id: 'nabh4', name: 'Ice-Cold NaBH4', color: [186, 230, 253, 0.55] },
+        variants: [
+          { id: 'agnp', label: '20 mL AgNO3 + 1% PVA (80 °C)', ep: 2.0 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Millipore Water Rinse', role: 'Clean Glassware', target: 'flask', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'nabh4', short: 'Ice-Cold NaBH4 (B.S.)', role: 'Reducing Agent', target: 'burette', vol: 10, color: [186, 230, 253, 0.55] },
+          { id: 'agno3', short: '20 mL AgNO3 (0.01 M)', role: 'Silver Precursor', target: 'flask', vol: 20, color: [226, 232, 240, 0.35] },
+          { id: 'pva', short: '20 mL 1% PVA (80 °C)', role: 'Stabilizer', target: 'flask', vol: 20, color: [186, 230, 253, 0.45] }
+        ],
+        aim: 'To synthesize colloidal Silver Nanoparticles (AgNPs) by chemical reduction of AgNO3 with NaBH4 stabilized by 1% PVA.',
+        endpointText: 'Colorless → Brilliant Golden Yellow (SPR Peak ~400 nm)',
+        equation: 'Ag+ + BH4- + 3H2O → Ag° (Golden Yellow Colloid) + B(OH)3 + 3.5H2',
+        headers: ['Trial', 'Precursor', 'Stabilizer', 'Initial (mL)', 'Final (mL)', 'NaBH4 Vol (mL)'],
+        steps: [
+          { act: 'wash', text: 'Rinse glassware thoroughly with Millipore deionized water' },
+          { act: 'burette', id: 'nabh4', text: 'Load ice-cold NaBH4 reducing solution into burette' },
+          { act: 'flask', id: 'agno3', text: 'Add 20 mL 0.01 M AgNO3 into 100 mL conical flask' },
+          { act: 'flask', id: 'pva', text: 'Add 20 mL 1% PVA stabilizer and heat to 80 °C' },
+          { act: 'titrate', text: 'Add 2.0 mL NaBH4 dropwise until Golden Yellow AgNPs form' }
+        ]
+      },
+      {
+        id: 'exp19',
+        num: 19,
+        title: 'Determination of Surface Tension of Liquids Using a Stalagmometer',
+        shortTitle: 'Surface Tension (Stalagmometer)',
+        type: 'stalagmometer',
+        variants: [
+          { id: 'water', label: 'Distilled Water (Ref, d2=0.9970)', density: 0.9970, mass20: 19.94, drops: 34, st: 72.81 },
+          { id: 'liq1', label: 'Liquid 1 (Ethanol Mix, d1=0.8640)', density: 0.8640, mass20: 17.28, drops: 68, st: 31.5476 },
+          { id: 'liq2', label: 'Liquid 2 (Salt Sol., d1=1.0810)', density: 1.0810, mass20: 21.62, drops: 25, st: 107.6152 }
+        ],
+        reagents: [
+          { id: 'wash', short: 'Clean & Dry Stalagmometer', role: 'Degrease Capillary', target: 'stalag', vol: 0, color: [186, 230, 253, 0.45] },
+          { id: 'weigh', short: 'Weigh 20 mL on Balance', role: 'Find Density ρ = m/V', target: 'stalag', vol: 20, color: [52, 211, 153, 0.65] },
+          { id: 'suck_a', short: 'Suck Liquid to Mark A', role: 'Fill Stalagmometer Bulb', target: 'stalag', vol: 10, color: [56, 189, 248, 0.78] }
+        ],
+        aim: 'To determine the surface tension of the given liquids using a Stalagmometer by drop-number method (T1 = T2 × (d1 × n2) / (d2 × n1)).',
+        endpointText: 'Count integral drops (n) falling from Mark A to Mark B at 4–6 sec/drop',
+        equation: 'T1 = T2 × (d1 × n2) / (d2 × n1)  |  Density d = Mass (g) / 20.0 mL  |  T2 (Water) = 72.81 mN/m',
+        headers: ['Liquid', 'Mass 20mL (g)', 'Density d (g/mL)', 'Drops (n)', 'Surface Tension (mN/m)'],
+        steps: [
+          { act: 'wash', text: 'Clean and dry the stalagmometer and 20 mL weighing beaker' },
+          { act: 'weigh_liq', id: 'weigh', text: 'Weigh 20.0 mL liquid on electronic balance to find density d = m/V' },
+          { act: 'suck_stalag', id: 'suck_a', text: 'Suck liquid above Mark A, clamp vertically, & adjust drip slider (4–6 s/drop)' },
+          { act: 'count_drops', text: 'Count total drops (n) as meniscus falls from Mark A to Mark B' }
+        ]
+      }
+    ];
+
+    /**
+     * Color Helper Utilities
+     */
+    function lerpColor(c1, c2, t) {
+      const k = Math.max(0, Math.min(1, t));
+      return [
+        Math.round(c1[0] + (c2[0] - c1[0]) * k),
+        Math.round(c1[1] + (c2[1] - c1[1]) * k),
+        Math.round(c1[2] + (c2[2] - c1[2]) * k),
+        +(c1[3] + (c2[3] - c1[3]) * k).toFixed(3)
+      ];
+    }
+    function rgbaStr(c) {
+      return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
+    }
+
+    /**
+     * Application State & 60 FPS Physics Reference
+     */
+    const state = {
+      expId: 'exp1',
+      variantId: 'std',
+      mode: 'sandbox', // 'demo' | 'sandbox'
+      activeTab: 'table', // 'table' | 'graph' | 'calc'
+      captureMode: 'auto', // 'auto' | 'manual'
+      dripRate: 0,
+      buretteFilled: false,
+      flaskItems: [],
+      hasRinsed: false,
+      hasCalibrated: false,
+      hasSaltBridge: false,
+      hasMetalElectrode: false,
+      weighedLiquid: false,
+      starchEarly: false,
+      bufAfterEbt: false,
+      observations: [],
+      demoStep: 0,
+      demoPlaying: false,
+      dragHighlight: null
+    };
+
+    const sim = {
+      time: 0,
+      dripRate: 0,
+      valveAngle: 0,
+      dropAcc: 0,
+      pendingDrops: 0,
+      buretteFilled: false,
+      buretteVol: 0,
+      buretteColor: [56, 189, 248, 0.55],
+      flaskBaseVol: 0,
+      volDispensed: 0,
+      currentColor: [56, 189, 248, 0.25],
+      targetColor: [56, 189, 248, 0.25],
+      droplets: [],
+      ripples: [],
+      swirlEnergy: 0,
+      pourAnim: null,
+      // Viscometer
+      viscHasLiquid: false,
+      viscLevel: 0.2,
+      viscFlowing: false,
+      viscSpeed: 0.05,
+      viscElapsed: 0,
+      // Stalagmometer (Exp 19)
+      stalagFilled: false,
+      stalagLevel: 0.0,
+      stalagDropCount: 0,
+      stalagTargetDrops: 34,
+      stalagPendantGrow: 0,
+      // Cell
+      hasSaltBridge: false,
+      hasMetalElectrode: false
+    };
+
+    function getExp() {
+      return EXPERIMENTS.find((e) => e.id === state.expId) || EXPERIMENTS[0];
+    }
+    function getVariant() {
+      const exp = getExp();
+      return exp.variants.find((v) => v.id === state.variantId) || exp.variants[0];
+    }
+
+    /**
+     * Show temporary floating notification
+     */
+    let toastTimer = null;
+    function showToast(msg, isWarn = false) {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = msg;
+      inner.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md ${
+        isWarn
+          ? 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+          : 'bg-slate-900/95 border-sky-500/40 text-slate-100'
+      }`;
+      box.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.style.opacity = '0';
+      }, 3000);
+    }
+
+    /**
+     * Compute real-time chemical solution color & digital instrument reading
+     */
+    function computeChemistry() {
+      const exp = getExp();
+      const v = getVariant();
+      const ids = new Set(state.flaskItems.map((i) => i.id));
+      const totalVol = state.flaskItems.reduce((a, b) => a + b.vol, 0) + sim.volDispensed;
+
+      let color = [125, 211, 252, 0.22];
+      let label = totalVol === 0 ? 'Empty Vessel' : 'Clear Solution';
+      let meterText = '---';
+      let numericVal = 0;
+
+      if (exp.id === 'exp1' || exp.id === 'exp2') {
+        if (ids.has('ebt')) {
+          if (sim.volDispensed < v.ep - 0.6) {
+            color = [225, 29, 72, 0.88]; // Vibrant Wine Red
+            label = 'Wine Red [M-EBT Complex]';
+          } else if (sim.volDispensed < v.ep) {
+            const t = (sim.volDispensed - (v.ep - 0.6)) / 0.6;
+            color = lerpColor([225, 29, 72, 0.88], [147, 51, 234, 0.88], t); // Transition Purple
+            label = 'Transition Purple — Drip Slowly!';
+          } else {
+            color = [37, 99, 235, 0.88]; // Vivid Steel Blue
+            label = 'End Point Reached: Steel Blue';
+          }
+        }
+      } else if (exp.id === 'exp3') {
+        if (ids.has('ebt')) {
+          if (sim.volDispensed < v.ep) {
+            color = [37, 99, 235, 0.88]; // Steel Blue
+            label = 'Steel Blue [Free EDTA]';
+          } else {
+            color = [225, 29, 72, 0.88]; // Wine Red
+            label = 'End Point Reached: Wine Red';
+          }
+        } else if (ids.has('ni_edta')) {
+          color = [16, 185, 129, 0.55];
+          label = 'Ni-EDTA Complex (Pale Emerald)';
+        }
+      } else if (exp.id === 'exp4') {
+        if (ids.has('dmn')) {
+          if (sim.volDispensed < v.ep) {
+            color = [167, 243, 208, 0.35];
+            label = 'Unreacted EDTA at pH 5';
+          } else {
+            color = [244, 63, 94, 0.88]; // Vibrant Pink
+            label = 'End Point Reached: Pink';
+          }
+        }
+      } else if (exp.id === 'exp5' || exp.id === 'exp15') {
+        const hasKi = ids.has('ki') || ids.has('ki_w');
+        const hasStarch = ids.has('starch');
+        const rem = v.ep - sim.volDispensed;
+        if (hasKi) {
+          if (!hasStarch) {
+            if (rem > 2.4) {
+              color = [180, 83, 9, 0.88]; // Deep Iodine Amber-Brown
+              label = 'Liberated Iodine (Dark Brown)';
+            } else if (rem > 0) {
+              const t = 1 - rem / 2.4;
+              color = lerpColor([180, 83, 9, 0.88], [253, 224, 71, 0.65], t); // Pale Straw Yellow
+              label = 'Pale Yellow — Add Starch Indicator Now!';
+            } else {
+              color = [226, 232, 240, 0.25];
+              label = 'Colorless';
+            }
+          } else {
+            if (sim.volDispensed < v.ep) {
+              color = [30, 58, 138, 0.92]; // Royal Starch-Iodine Blue
+              label = 'Deep Royal Blue [I2-Starch Complex]';
+            } else {
+              color = [226, 232, 240, 0.25];
+              label = 'End Point Reached: Colorless';
+            }
+          }
+        } else if (ids.has('sample') || ids.has('hanus_mix')) {
+          color = [249, 115, 22, 0.72];
+          label = 'Oxidizing / Hanus Mixture';
+        }
+      } else if (exp.id === 'exp6') {
+        if (ids.has('ferroin')) {
+          if (sim.volDispensed < v.ep) {
+            color = [13, 148, 136, 0.88]; // Teal Blue-Green
+            label = 'Blue-Green [Oxidized Ferroin]';
+          } else {
+            color = [185, 28, 28, 0.9]; // Reddish Brown
+            label = 'End Point Reached: Reddish-Brown';
+          }
+        } else if (ids.has('reflux')) {
+          color = [249, 115, 22, 0.78];
+          label = 'Refluxed Dichromate Mixture';
+        }
+      } else if (exp.id === 'exp7') {
+        if (ids.has('mo')) {
+          if (sim.volDispensed < v.ep2) {
+            color = [250, 204, 21, 0.88]; // Bright Yellow
+            label = 'Methyl Orange Yellow';
+          } else {
+            color = [220, 38, 38, 0.9]; // Crimson Red
+            label = 'End Point V2 Reached: Red-Orange';
+          }
+        } else if (ids.has('phen')) {
+          if (sim.volDispensed < v.ep1) {
+            color = [236, 72, 153, 0.86]; // Magenta Pink
+            label = 'Phenolphthalein Pink (Titrate to V1)';
+          } else {
+            color = [226, 232, 240, 0.25];
+            label = 'V1 Reached (Colorless) — Add Methyl Orange!';
+          }
+        }
+      } else if (exp.id === 'exp8') {
+        const diff = sim.volDispensed - v.ep;
+        let ph = 1.4;
+        if (diff < -0.2) ph = 1.4 + 1.8 * Math.exp(diff * 0.45);
+        else if (diff <= 0.2) ph = 7.0 + diff * 18.5;
+        else ph = 12.6 - 1.9 * Math.exp(-diff * 0.45);
+        ph = Math.max(1.1, Math.min(13.1, ph));
+        numericVal = +ph.toFixed(2);
+        meterText = `${numericVal.toFixed(2)} pH`;
+        color = [56, 189, 248, 0.35];
+        label = `pH Reading: ${numericVal.toFixed(2)}`;
+      } else if (exp.id === 'exp10') {
+        const diff = sim.volDispensed - v.ep;
+        let mv = 440;
+        if (diff < -0.2) mv = 440 + 110 * Math.exp(diff * 0.55);
+        else if (diff <= 0.2) mv = 780 + diff * 950;
+        else mv = 1090 - 95 * Math.exp(-diff * 0.6);
+        numericVal = Math.round(mv);
+        meterText = `${numericVal} mV`;
+        color = lerpColor([52, 211, 153, 0.5], [16, 185, 129, 0.82], Math.min(1, sim.volDispensed / (v.ep * 1.4)));
+        label = `Redox EMF: ${numericVal} mV`;
+      } else if (exp.id === 'exp9' || exp.id === 'exp11') {
+        color = v.color || [37, 99, 235, 0.7];
+        if (state.flaskItems.length > 0 && state.hasSaltBridge && state.hasMetalElectrode) {
+          numericVal = v.eCell;
+          meterText = `${v.eCell.toFixed(4)} V`;
+          label = `Observed Cell EMF: ${v.eCell.toFixed(4)} V`;
+        } else {
+          meterText = '0.0000 V';
+          label = 'Add Electrolyte + Salt Bridge + Electrode';
+        }
+      } else if (exp.id === 'exp12' || exp.id === 'exp13') {
+        let cond = 4.2;
+        if (v.acidKind === 'strong') {
+          cond = sim.volDispensed <= v.ep ? 4.5 - (sim.volDispensed / v.ep) * 2.9 : 1.6 + ((sim.volDispensed - v.ep) / v.ep) * 2.4;
+        } else {
+          cond = sim.volDispensed <= v.ep ? 0.65 + (sim.volDispensed / v.ep) * 0.85 : 1.5 + ((sim.volDispensed - v.ep) / v.ep) * 2.6;
+        }
+        numericVal = +cond.toFixed(2);
+        meterText = `${numericVal.toFixed(2)} mS/cm`;
+        color = [56, 189, 248, 0.38];
+        label = `Conductance: ${numericVal.toFixed(2)} mS/cm`;
+      } else if (exp.id === 'exp14' || exp.id === 'exp16') {
+        if (exp.id === 'exp14') color = [250, 204, 21, 0.52];
+        if (ids.has('phen') && sim.volDispensed >= v.ep) {
+          color = [244, 114, 182, 0.84];
+          label = 'End Point Reached: Permanent Pale Pink';
+        }
+      } else if (exp.id === 'exp18') {
+        const ratio = Math.min(1, sim.volDispensed / v.ep);
+        color = lerpColor([226, 232, 240, 0.25], [250, 204, 21, 0.92], ratio);
+        label = ratio >= 0.9 ? 'Silver Nanoparticles Formed (Golden Yellow)' : 'Reducing AgNO3 + 1% PVA (80 °C)';
+      } else if (exp.id === 'exp19') {
+        color = [56, 189, 248, 0.72];
+        label = sim.stalagFilled
+          ? `Counting Drops (Mark A → Mark B): ${sim.stalagDropCount} / ${v.drops} drops`
+          : 'Weigh 20 mL Liquid & Suck into Stalagmometer';
+      }
+
+      return { color, totalVol, label, meterText, numericVal };
+    }
+
+    /**
+     * Render Left Experiment List & Active Experiment Metadata
+     */
+    function renderSidebar() {
+      const container = document.getElementById('expListContainer');
+      container.innerHTML = '';
+      EXPERIMENTS.forEach((exp) => {
+        const isActive = exp.id === state.expId;
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center justify-between gap-2 ${
+          isActive
+            ? 'bg-sky-500 text-slate-950 font-bold shadow-md shadow-sky-500/20'
+            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+        }`;
+        btn.innerHTML = `
+          <span class="truncate">${exp.num}. ${exp.shortTitle}</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded ${
+            isActive ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+          }">${String(exp.num).padStart(2, '0')}</span>
+        `;
+        btn.onclick = () => selectExperiment(exp.id);
+        container.appendChild(btn);
+      });
+
+      const exp = getExp();
+      document.getElementById('expCountBadge').textContent = `${String(exp.num).padStart(2, '0')} / 19`;
+      document.getElementById('activeExpCode').textContent = `EXP ${String(exp.num).padStart(2, '0')}`;
+      document.getElementById('activeExpTitle').textContent = exp.title;
+      document.getElementById('expAimText').textContent = exp.aim;
+      document.getElementById('expEndpointText').textContent = exp.endpointText;
+
+      // Render Variants
+      const varBox = document.getElementById('variantContainer');
+      varBox.innerHTML = '';
+      exp.variants.forEach((v) => {
+        const active = v.id === state.variantId;
+        const b = document.createElement('button');
+        b.className = `px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
+          active
+            ? 'bg-sky-500/20 border-sky-400 text-sky-300 font-semibold'
+            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+        }`;
+        b.textContent = v.label;
+        b.onclick = () => {
+          state.variantId = v.id;
+          resetBench(true);
+          renderAll();
+        };
+        varBox.appendChild(b);
+      });
+
+      // Render Reagent Shelf
+      const shelf = document.getElementById('reagentShelfGrid');
+      shelf.innerHTML = '';
+      exp.reagents.forEach((r) => {
+        const card = document.createElement('div');
+        card.draggable = true;
+        card.className = 'reagent-pill cursor-grab active:cursor-grabbing p-2.5 rounded-xl border border-slate-700/80 bg-slate-900/75 flex items-center gap-2.5';
+        card.innerHTML = `
+          <div class="w-8 h-8 rounded-lg border border-white/15 shrink-0 flex items-center justify-center shadow-inner" style="background:${rgbaStr(r.color)}">
+            <span class="w-2.5 h-2.5 rounded-full bg-white/70"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${r.short}</div>
+            <div class="text-[10px] text-slate-400 truncate">${r.role}</div>
+          </div>
+        `;
+        card.ondragstart = (e) => {
+          e.dataTransfer.setData('text/plain', r.id);
+          state.dragHighlight = r.target;
+        };
+        card.ondragend = () => {
+          state.dragHighlight = null;
+        };
+        card.onclick = () => applyReagent(r.id, r.target);
+        shelf.appendChild(card);
+      });
+
+      // Render Protocol Steps
+      const proto = document.getElementById('protocolStepsList');
+      proto.innerHTML = '';
+      exp.steps.forEach((st, idx) => {
+        const li = document.createElement('li');
+        const isCurrentDemo = state.mode === 'demo' && state.demoStep === idx;
+        li.className = `flex items-start gap-2 p-1.5 rounded-lg ${
+          isCurrentDemo ? 'bg-sky-500/20 text-sky-200 font-semibold border border-sky-500/30' : ''
+        }`;
+        li.innerHTML = `<span class="font-mono text-[11px] font-bold text-sky-400 mt-0.5">0${idx + 1}</span><span>${st.text}</span>`;
+        proto.appendChild(li);
+      });
+
+      // Toggle instrument cards visibility
+      const hasBurette = Boolean(exp.burette);
+      document.getElementById('buretteReadoutCard').classList.toggle('hidden', !hasBurette);
+      document.getElementById('meterReadoutCard').classList.toggle(
+        'hidden',
+        !['phmeter', 'potentiometer', 'cell', 'conductometer'].includes(exp.type)
+      );
+      document.getElementById('stalagReadoutCard').classList.toggle('hidden', exp.type !== 'stalagmometer');
+
+      // Configure drip slider label
+      const dripBar = document.getElementById('dripControlBar');
+      if (hasBurette || exp.type === 'stalagmometer') {
+        dripBar.classList.remove('hidden');
+        document.getElementById('sliderTitle').textContent =
+          exp.type === 'stalagmometer' ? 'Stalagmometer Drop Rate (4–6 s/drop)' : 'Stopcock Drip Speed';
+      } else {
+        dripBar.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Apply Reagent / Apparatus Action
+     */
+    function applyReagent(reagentId, zone) {
+      const exp = getExp();
+      const v = getVariant();
+      const r = exp.reagents.find((item) => item.id === reagentId);
+      if (!r) return;
+
+      if (r.id === 'wash') {
+        state.hasRinsed = true;
+        sim.pourAnim = { target: 'flask', color: r.color, progress: 0, label: 'Rinsing Glassware' };
+        showToast('Glassware rinsed cleanly.');
+      } else if (r.target === 'meter') {
+        state.hasCalibrated = true;
+        showToast(`${r.short} completed.`);
+      } else if (r.target === 'burette' || zone === 'burette') {
+        if (r.target !== 'burette') {
+          showToast(`${r.short} belongs in the flask/beaker, not the burette.`, true);
+          return;
+        }
+        state.buretteFilled = true;
+        sim.buretteFilled = true;
+        sim.buretteVol = 0;
+        sim.volDispensed = 0;
+        sim.buretteColor = r.color;
+        sim.pourAnim = { target: 'burette', color: r.color, progress: 0, label: r.short };
+        showToast(`Burette filled with ${r.short} to 0.00 mL.`);
+      } else if (exp.type === 'viscometer') {
+        if (r.id === 'poly') {
+          sim.viscHasLiquid = true;
+          sim.viscLevel = 0.35;
+          sim.viscFlowing = false;
+          sim.viscElapsed = 0;
+          showToast(`10 mL of ${v.label} introduced into viscometer.`);
+        } else if (r.id === 'suck') {
+          if (!sim.viscHasLiquid) {
+            showToast('Add 10 mL test solution first!', true);
+            return;
+          }
+          sim.viscLevel = 1.0;
+          sim.viscFlowing = true;
+          sim.viscElapsed = 0;
+          sim.viscSpeed = 0.88 / (v.flowTime / 4.0);
+          showToast('Liquid drawn above Mark A — timing flow to Mark B!');
+        }
+      } else if (exp.type === 'stalagmometer') {
+        if (r.id === 'weigh') {
+          state.weighedLiquid = true;
+          document.getElementById('stalagDensityDisplay').textContent = `Mass: ${v.mass20.toFixed(2)} g | d = ${v.density.toFixed(4)} g/mL`;
+          showToast(`Weighed 20.0 mL: ${v.mass20.toFixed(2)} g → Density = ${v.density.toFixed(4)} g/mL`);
+        } else if (r.id === 'suck_a') {
+          sim.stalagFilled = true;
+          sim.stalagLevel = 1.0;
+          sim.stalagDropCount = 0;
+          sim.stalagTargetDrops = v.drops;
+          sim.stalagPendantGrow = 0;
+          if (state.dripRate === 0) {
+            setDripRate(30);
+          }
+          showToast(`Sucked ${v.label} to Mark A — counting drops to Mark B!`);
+        }
+      } else if (r.id === 'bridge') {
+        state.hasSaltBridge = true;
+        sim.hasSaltBridge = true;
+        showToast('Salt bridge inserted across half-cells.');
+      } else if (r.id === 'strip') {
+        state.hasMetalElectrode = true;
+        sim.hasMetalElectrode = true;
+        showToast('Metal electrode immersed — cell circuit complete.');
+      } else {
+        // Flask / Beaker addition
+        if ((exp.id === 'exp1' || exp.id === 'exp2') && r.id === 'buf10' && state.flaskItems.some((i) => i.id === 'ebt')) {
+          state.bufAfterEbt = true;
+        }
+        if ((exp.id === 'exp5' || exp.id === 'exp15') && r.id === 'starch' && v.ep - sim.volDispensed > 3.0) {
+          state.starchEarly = true;
+          showToast('Tip: Add Starch only after dark brown fades to pale yellow.', true);
+        }
+        if (!state.flaskItems.some((i) => i.id === r.id)) {
+          state.flaskItems.push({ id: r.id, name: r.short, vol: r.vol });
+        }
+        sim.flaskBaseVol = state.flaskItems.reduce((a, b) => a + b.vol, 0);
+        sim.pourAnim = { target: 'flask', color: r.color, progress: 0, label: r.short };
+        sim.swirlEnergy = 0.7;
+        showToast(`Added ${r.short}.`);
+      }
+
+      updateCheckerAndPanels();
+    }
+
+    /**
+     * Update Procedure Checker, Observation Table, Graph & 4-Decimal Calculations
+     */
+    function updateCheckerAndPanels() {
+      const exp = getExp();
+      const v = getVariant();
+      const chem = computeChemistry();
+
+      // Update live vessel badges
+      const badgeBox = document.getElementById('vesselContentsBadges');
+      document.getElementById('totalVolText').textContent = chem.totalVol.toFixed(1);
+      if (state.flaskItems.length === 0 && sim.volDispensed === 0) {
+        badgeBox.innerHTML = 'Drag or tap reagents below to add';
+      } else {
+        badgeBox.innerHTML =
+          state.flaskItems
+            .map((i) => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">${i.name}</span>`)
+            .join('') +
+          (sim.volDispensed > 0
+            ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 font-mono">+${sim.volDispensed.toFixed(2)} mL</span>`
+            : '');
+      }
+
+      // Procedure Checker Rules
+      const ids = new Set(state.flaskItems.map((i) => i.id));
+      const checks = [
+        { label: 'Rinse glassware before starting', pass: state.hasRinsed, tip: 'Add Distilled Rinse first.' }
+      ];
+
+      if (['phmeter', 'potentiometer', 'cell', 'conductometer'].includes(exp.type)) {
+        checks.push({ label: 'Standardize / Calibrate instrument', pass: state.hasCalibrated, tip: 'Tap Calibration Standard first.' });
+      }
+      if (exp.burette) {
+        checks.push({ label: `Fill burette with ${exp.burette.name}`, pass: state.buretteFilled, tip: 'Drag burette solution onto upper burette.' });
+      }
+      if (exp.id === 'exp1' || exp.id === 'exp2') {
+        checks.push({
+          label: 'Add Buffer (pH 10) before EBT indicator',
+          pass: ids.has('buf10') && ids.has('ebt') && !state.bufAfterEbt,
+          tip: 'Add pH 10 Buffer first, then EBT indicator.'
+        });
+      }
+      if (exp.id === 'exp5' || exp.id === 'exp15') {
+        checks.push({
+          label: 'Add Starch only when pale yellow appears',
+          pass: ids.has('starch') && !state.starchEarly,
+          tip: 'Titrate brown iodine to pale yellow before adding Starch.'
+        });
+      }
+      if (exp.type === 'titration') {
+        const targetEp = v.ep2 || v.ep;
+        const ok = Math.abs(sim.volDispensed - targetEp) <= 0.45 && sim.volDispensed >= targetEp - 0.15;
+        checks.push({
+          label: `Stop cleanly at End Point (~${targetEp.toFixed(1)} mL)`,
+          pass: ok,
+          tip: sim.volDispensed > targetEp + 0.45 ? 'Overshot end point! Reset and drip slowly.' : 'Use +1 Drop or low drip rate near equivalence.'
+        });
+      }
+      if (exp.type === 'stalagmometer') {
+        checks.push({ label: 'Weigh 20 mL liquid for density (d = m/V)', pass: state.weighedLiquid, tip: 'Click "Weigh 20 mL on Balance".' });
+        checks.push({
+          label: `Count drops from Mark A to Mark B (${v.drops} drops)`,
+          pass: sim.stalagDropCount >= v.drops,
+          tip: 'Suck liquid to Mark A and let drops fall to Mark B.'
+        });
+      }
+
+      const passed = checks.filter((c) => c.pass).length;
+      const pct = Math.round((passed / Math.max(1, checks.length)) * 100);
+      document.getElementById('checkerScoreBadge').textContent = `${pct}%`;
+      document.getElementById('checkerProgressBar').style.width = `${pct}%`;
+
+      const listEl = document.getElementById('checkerListContainer');
+      listEl.innerHTML = checks
+        .map(
+          (c) => `
+        <div class="p-2.5 rounded-xl border text-xs ${
+          c.pass ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-slate-900/70 border-slate-800 text-slate-300'
+        }">
+          <div class="font-semibold flex items-center gap-1.5">
+            <span>${c.pass ? '✓' : '○'}</span>
+            <span>${c.label}</span>
+          </div>
+          ${!c.pass ? `<div class="text-[11px] text-amber-300/90 mt-1">${c.tip}</div>` : ''}
+        </div>`
+        )
+        .join('');
+
+      renderObservationTable();
+      renderCalculationPanel();
+      if (state.activeTab === 'graph') renderEngineeringGraph();
+    }
+
+    /**
+     * Render Observation Table
+     */
+    function renderObservationTable() {
+      const exp = getExp();
+      const thead = document.getElementById('obsTableHead');
+      const tbody = document.getElementById('obsTableBody');
+
+      thead.innerHTML = `<tr>${exp.headers.map((h) => `<th class="px-3 py-2 whitespace-nowrap">${h}</th>`).join('')}</tr>`;
+
+      if (state.observations.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${exp.headers.length}" class="px-3 py-5 text-center font-sans text-slate-500">No readings recorded yet. Use Auto-Capture or Manual Entry above.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.observations
+        .map(
+          (row) =>
+            `<tr class="hover:bg-slate-800/40">${exp.headers
+              .map((_, i) => `<td class="px-3 py-2 whitespace-nowrap">${row[i] ?? '—'}</td>`)
+              .join('')}</tr>`
+        )
+        .join('');
+    }
+
+    /**
+     * Record Reading (Auto or Manual)
+     */
+    function recordReading() {
+      const exp = getExp();
+      const v = getVariant();
+      const chem = computeChemistry();
+      const manualRaw = document.getElementById('manualValInput').value;
+      const isManual = state.captureMode === 'manual';
+
+      if (isManual && manualRaw.trim() === '') {
+        showToast('Enter a value in the manual input box first.', true);
+        return;
+      }
+
+      if (exp.type === 'titration') {
+        const val = isManual ? parseFloat(manualRaw) : sim.buretteVol;
+        state.observations.push([
+          state.observations.length + 1,
+          v.label,
+          '20.0',
+          '0.00',
+          val.toFixed(2),
+          val.toFixed(2)
+        ]);
+        showToast(`Recorded titre reading: ${val.toFixed(2)} mL`);
+      } else if (exp.type === 'stalagmometer') {
+        const drops = isManual ? parseInt(manualRaw, 10) : sim.stalagDropCount || v.drops;
+        const calcT = v.id === 'water' ? 72.81 : +(72.81 * (v.density * 34) / (0.9970 * Math.max(1, drops))).toFixed(4);
+        state.observations.push([
+          v.label,
+          v.mass20.toFixed(2),
+          v.density.toFixed(4),
+          drops,
+          calcT.toFixed(4)
+        ]);
+        showToast(`Recorded Stalagmometer reading: n = ${drops}, T = ${calcT.toFixed(4)} mN/m`);
+      } else if (exp.type === 'viscometer') {
+        const tFlow = isManual ? parseFloat(manualRaw) : v.flowTime;
+        const etaR = +(tFlow / 24.0).toFixed(4);
+        const etaSp = +(etaR - 1).toFixed(4);
+        const red = v.conc > 0 ? +(etaSp / v.conc).toFixed(4) : 0;
+        state.observations.push([v.conc.toFixed(1), tFlow.toFixed(2), etaR.toFixed(4), etaSp.toFixed(4), v.conc > 0 ? red.toFixed(4) : 't0']);
+        showToast(`Recorded flow time: ${tFlow.toFixed(2)} s`);
+      } else if (exp.type === 'cell') {
+        const eVal = isManual ? parseFloat(manualRaw) : v.eCell;
+        state.observations.push([v.label, `${v.conc} M`, eVal.toFixed(4), '0.2440', v.eElec.toFixed(4), v.eElec.toFixed(4)]);
+        showToast(`Recorded Cell EMF: ${eVal.toFixed(4)} V`);
+      } else {
+        const vol = sim.buretteVol;
+        const read = isManual ? parseFloat(manualRaw) : chem.numericVal;
+        const prev = state.observations[state.observations.length - 1];
+        const prevV = prev ? parseFloat(prev[0]) : null;
+        const prevR = prev ? parseFloat(prev[1]) : null;
+        const dv = prevV !== null ? +(vol - prevV).toFixed(1) : null;
+        const dy = prevR !== null ? +(read - prevR).toFixed(2) : null;
+        const meanV = prevV !== null ? +((vol + prevV) / 2).toFixed(2) : null;
+        const deriv = dv && dv > 0 ? +(Math.abs(dy) / dv).toFixed(2) : null;
+        state.observations.push([
+          vol.toFixed(1),
+          read.toString(),
+          dv !== null ? dv.toFixed(1) : '—',
+          dy !== null ? dy.toFixed(2) : '—',
+          meanV !== null ? meanV.toFixed(2) : '—',
+          deriv !== null ? deriv.toFixed(2) : '—'
+        ]);
+        showToast(`Logged V = ${vol.toFixed(1)} mL → ${read}`);
+      }
+
+      document.getElementById('manualValInput').value = '';
+      updateCheckerAndPanels();
+    }
+
+    /**
+     * Render 4-Decimal Precision Calculations
+     */
+    function renderCalculationPanel() {
+      const exp = getExp();
+      const v = getVariant();
+      document.getElementById('calcFormulaText').textContent = exp.equation;
+
+      const lastRow = state.observations[state.observations.length - 1];
+      const vol = lastRow && !isNaN(parseFloat(lastRow[5])) ? parseFloat(lastRow[5]) : sim.volDispensed || v.ep || 19.6;
+
+      let steps = [];
+      let res = '';
+
+      if (exp.id === 'exp1') {
+        const ppm = +((vol * 0.01 * 100 * 1000) / 20.0).toFixed(4);
+        steps = [
+          `1. Molarity of EDTA (M1) = (20.0000 × 0.0100) / 20.0000 = 0.0100 M`,
+          `2. Concordant Titre Volume for ${v.label} (V) = ${vol.toFixed(4)} mL`,
+          `3. Total Hardness = (${vol.toFixed(4)} × 0.0100 × 100 × 1000) / 20.0000`
+        ];
+        res = `Total Hardness (${v.label}) = ${ppm.toFixed(4)} ppm CaCO3`;
+      } else if (exp.id === 'exp2') {
+        const mEdta = +(20.0 * 0.01 / 19.6).toFixed(4);
+        const mZn = +((vol * mEdta) / 20.0).toFixed(4);
+        const wt = +((mZn * 65.38) / 10).toFixed(4);
+        steps = [
+          `1. Standardized EDTA Molarity (M1) = (20.0000 × 0.0100) / 19.6000 = ${mEdta.toFixed(4)} M`,
+          `2. Sample Zn2+ Molarity (M2) = (${vol.toFixed(4)} × ${mEdta.toFixed(4)}) / 20.0000 = ${mZn.toFixed(4)} M`,
+          `3. Weight of Zinc in 100 mL = (${mZn.toFixed(4)} × 65.3800) / 10`
+        ];
+        res = `Amount of Zinc in 100 mL = ${wt.toFixed(4)} g`;
+      } else if (exp.id === 'exp19') {
+        const n1 = sim.stalagDropCount || v.drops;
+        const t1 = v.id === 'water' ? 72.81 : +(72.81 * (v.density * 34) / (0.9970 * Math.max(1, n1))).toFixed(4);
+        steps = [
+          `1. Reference Water (T2 = 72.8100 mN/m, d2 = 0.9970 g/mL, n2 = 34 drops)`,
+          `2. Sample Density d1 = ${v.mass20.toFixed(2)} g / 20.0000 mL = ${v.density.toFixed(4)} g/mL  |  Drops n1 = ${n1}`,
+          `3. T1 = 72.8100 × (${v.density.toFixed(4)} × 34) / (0.9970 × ${n1})`
+        ];
+        res = `Surface Tension of ${v.label} = ${t1.toFixed(4)} mN/m`;
+      } else if (exp.id === 'exp17') {
+        const etaI = 0.8333;
+        const mw = +(Math.pow(etaI / 0.00045, 1 / 0.68)).toFixed(4);
+        steps = [
+          `1. Solvent Flow Time t0 = 24.0000 s  |  Intrinsic Viscosity [η] = ${etaI.toFixed(4)} dL/g`,
+          `2. Mark-Houwink Formula: M = ([η] / K)^(1/α)  (K = 0.00045, α = 0.6800)`
+        ];
+        res = `Viscosity-Average Molecular Weight = ${mw.toFixed(4)} g/mol`;
+      } else if (exp.id === 'exp9' || exp.id === 'exp11') {
+        steps = [
+          `1. Saturated Calomel Electrode E_SCE = 0.2440 V`,
+          `2. Observed Cell EMF E_cell = ${v.eCell.toFixed(4)} V`
+        ];
+        res = `Computed Electrode Potential / Parameter = ${v.eElec.toFixed(4)} V`;
+      } else {
+        const strength = +((vol * 0.1) / 20.0).toFixed(4);
+        steps = [
+          `1. Equivalence / Concordant Volume (V) = ${vol.toFixed(4)} mL`,
+          `2. Normality N2 = (${vol.toFixed(4)} × 0.1000) / 20.0000 = ${strength.toFixed(4)} N`
+        ];
+        res = `Calculated Strength = ${strength.toFixed(4)} N`;
+      }
+
+      document.getElementById('calcStepsList').innerHTML = steps
+        .map((s) => `<div class="p-2 rounded-lg bg-slate-900/80 border border-slate-800">${s}</div>`)
+        .join('');
+      document.getElementById('calcFinalResult').textContent = `RESULT: ${res}`;
+    }
+
+    /**
+     * Render Interactive Even-Numbered Scale Engineering Graph on Canvas
+     */
+    function renderEngineeringGraph() {
+      const exp = getExp();
+      const v = getVariant();
+      const canvas = document.getElementById('graphCanvas');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 58, padR = 24, padT = 22, padB = 42;
+      const pW = W - padL - padR;
+      const pH = H - padT - padB;
+
+      const cfg = exp.graphCfg || {
+        title: `Titration Curve (${exp.shortTitle})`,
+        xLabel: 'Volume Added (mL)',
+        yLabel: 'Reaction Progress (%)',
+        kind: 'default'
+      };
+      document.getElementById('graphTitleText').textContent = cfg.title;
+
+      const ep = v.ep || 10.0;
+      let pts = [];
+      let xMax = 20, yMax = 100;
+      let highlightText = `Equivalence = ${ep.toFixed(2)} mL`;
+
+      if (cfg.kind === 'deriv_ph' || cfg.kind === 'deriv_emf') {
+        const peakH = cfg.kind === 'deriv_ph' ? 18.0 : 820;
+        for (let x = 0.5; x <= ep + 4.5; x += 0.5) {
+          const d = Math.abs(x - ep);
+          pts.push({ x: +x.toFixed(2), y: +(0.4 + peakH * Math.exp(-(d * d) / 0.22)).toFixed(2) });
+        }
+        xMax = Math.ceil((ep + 5) / 2) * 2;
+        yMax = Math.ceil((peakH * 1.15) / 2) * 2;
+        highlightText = `Peak Equivalence = ${ep.toFixed(2)} mL`;
+      } else if (cfg.kind === 'cond_strong' || cfg.kind === 'cond_weak') {
+        for (let x = 0; x <= ep + 6; x += 1) {
+          const y =
+            cfg.kind === 'cond_strong'
+              ? x <= ep ? 4.4 - (x / ep) * 2.8 : 1.6 + ((x - ep) / ep) * 2.4
+              : x <= ep ? 0.7 + (x / ep) * 0.8 : 1.5 + ((x - ep) / ep) * 2.5;
+          pts.push({ x, y: +y.toFixed(2) });
+        }
+        xMax = Math.ceil((ep + 6) / 2) * 2;
+        yMax = 6;
+        highlightText = `Intersection = ${ep.toFixed(2)} mL`;
+      } else if (cfg.kind === 'visc') {
+        pts = [
+          { x: 0.2, y: 0.9167 },
+          { x: 0.4, y: 1.0 },
+          { x: 0.6, y: 1.0833 },
+          { x: 0.8, y: 1.1667 }
+        ];
+        xMax = 1.0;
+        yMax = 1.4;
+        highlightText = `Y-Intercept [η] = 0.8333 dL/g`;
+      } else {
+        for (let x = 0; x <= ep * 1.4; x += 0.5) {
+          pts.push({ x: +x.toFixed(1), y: x < ep ? 15 + (x / ep) * 15 : 88 });
+        }
+        xMax = Math.ceil((ep * 1.4) / 2) * 2;
+        yMax = 100;
+      }
+      document.getElementById('graphHighlightBadge').textContent = highlightText;
+
+      const toX = (x) => padL + (x / xMax) * pW;
+      const toY = (y) => padT + pH - (y / yMax) * pH;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Even-numbered grid lines
+      ctx.font = '10px JetBrains Mono, monospace';
+      for (let i = 0; i <= 5; i++) {
+        const xv = +((i / 5) * xMax).toFixed(2);
+        const yv = +((i / 5) * yMax).toFixed(2);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(toX(xv), padT);
+        ctx.lineTo(toX(xv), padT + pH);
+        ctx.moveTo(padL, toY(yv));
+        ctx.lineTo(padL + pW, toY(yv));
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'center';
+        ctx.fillText(xv, toX(xv), padT + pH + 15);
+        ctx.textAlign = 'right';
+        ctx.fillText(yv, padL - 7, toY(yv) + 3);
+      }
+
+      // Axes
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + pH);
+      ctx.lineTo(padL + pW, padT + pH);
+      ctx.stroke();
+
+      // Curve
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(toX(p.x), toY(p.y));
+        else ctx.lineTo(toX(p.x), toY(p.y));
+      });
+      ctx.stroke();
+
+      // Points
+      pts.forEach((p) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(toX(p.x), toY(p.y), 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Axis labels
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(cfg.xLabel, padL + pW / 2, H - 6);
+      ctx.save();
+      ctx.translate(14, padT + pH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(cfg.yLabel, 0, 0);
+      ctx.restore();
+    }
+
+    /**
+     * Set Drip Rate cleanly
+     */
+    function setDripRate(val) {
+      state.dripRate = val;
+      sim.dripRate = val;
+      document.getElementById('dripSlider').value = val;
+      document.getElementById('dripRateLabel').textContent =
+        val === 0 ? '0% (Closed)' : val <= 35 ? `${val}% (Slow Drip)` : val <= 70 ? `${val}% (Steady)` : `${val}% (Fast)`;
+    }
+
+    /**
+     * Reset Bench
+     */
+    function resetBench(preserveObs = false) {
+      setDripRate(0);
+      state.buretteFilled = false;
+      state.flaskItems = [];
+      state.hasRinsed = false;
+      state.hasCalibrated = false;
+      state.hasSaltBridge = false;
+      state.hasMetalElectrode = false;
+      state.weighedLiquid = false;
+      state.starchEarly = false;
+      state.bufAfterEbt = false;
+      state.demoStep = 0;
+      state.demoPlaying = false;
+      if (!preserveObs) state.observations = [];
+
+      Object.assign(sim, {
+        dripRate: 0,
+        valveAngle: 0,
+        dropAcc: 0,
+        pendingDrops: 0,
+        buretteFilled: false,
+        buretteVol: 0,
+        flaskBaseVol: 0,
+        volDispensed: 0,
+        droplets: [],
+        ripples: [],
+        swirlEnergy: 0,
+        pourAnim: null,
+        viscHasLiquid: false,
+        viscLevel: 0.2,
+        viscFlowing: false,
+        viscElapsed: 0,
+        stalagFilled: false,
+        stalagLevel: 0,
+        stalagDropCount: 0,
+        stalagPendantGrow: 0,
+        hasSaltBridge: false,
+        hasMetalElectrode: false
+      });
+
+      document.getElementById('stalagDensityDisplay').textContent = 'Density (d): ---';
+      document.getElementById('stalagDropDisplay').textContent = 'Drops (n): 0';
+      updateCheckerAndPanels();
+    }
+
+    function selectExperiment(expId) {
+      const exp = EXPERIMENTS.find((e) => e.id === expId);
+      if (!exp) return;
+      state.expId = expId;
+      state.variantId = exp.variants[0].id;
+      resetBench(false);
+      renderAll();
+    }
+
+    function renderAll() {
+      renderSidebar();
+      updateCheckerAndPanels();
+      document.getElementById('demoBar').classList.toggle('hidden', state.mode !== 'demo');
+      document.getElementById('demoBar').classList.toggle('flex', state.mode === 'demo');
+    }
+
+    /**
+     * Guided Demonstration Step Runner
+     */
+    let demoInterval = null;
+    function startDemoLoop() {
+      clearInterval(demoInterval);
+      demoInterval = setInterval(() => {
+        if (state.mode !== 'demo' || !state.demoPlaying) return;
+        const exp = getExp();
+        const v = getVariant();
+        if (state.demoStep >= exp.steps.length) {
+          state.demoPlaying = false;
+          document.getElementById('btnDemoPlayPause').textContent = 'Replay';
+          return;
+        }
+        const st = exp.steps[state.demoStep];
+        document.getElementById('demoStepBadge').textContent = `STEP ${state.demoStep + 1}/${exp.steps.length}`;
+        document.getElementById('demoStepLabel').textContent = st.text;
+        renderSidebar();
+
+        if (st.act === 'wash') {
+          applyReagent('wash', 'flask');
+          state.demoStep++;
+        } else if (st.act === 'calibrate') {
+          applyReagent(st.id, 'meter');
+          state.demoStep++;
+        } else if (st.act === 'burette') {
+          applyReagent(st.id, 'burette');
+          state.demoStep++;
+        } else if (st.act === 'flask' || st.act === 'cell') {
+          applyReagent(st.id, 'flask');
+          state.demoStep++;
+        } else if (st.act === 'suck_visc') {
+          applyReagent(st.id, 'viscometer');
+          state.demoStep++;
+        } else if (st.act === 'weigh_liq') {
+          applyReagent('weigh', 'stalag');
+          state.demoStep++;
+        } else if (st.act === 'suck_stalag') {
+          applyReagent('suck_a', 'stalag');
+          state.demoStep++;
+        } else if (st.act === 'count_drops') {
+          if (sim.stalagDropCount >= v.drops) {
+            setDripRate(0);
+            state.demoStep++;
+          } else {
+            setDripRate(75);
+          }
+        } else if (st.act === 'titrate_partial') {
+          const target = Math.max(0, v.ep - (st.stopBefore || 2.0));
+          if (sim.volDispensed >= target) {
+            setDripRate(0);
+            state.demoStep++;
+          } else {
+            setDripRate(65);
+          }
+        } else if (st.act === 'titrate_v1') {
+          if (sim.volDispensed >= v.ep1) {
+            setDripRate(0);
+            state.demoStep++;
+          } else {
+            setDripRate(60);
+          }
+        } else if (st.act === 'titrate') {
+          const target = v.ep2 || v.ep;
+          if (sim.volDispensed >= target) {
+            setDripRate(0);
+            sim.volDispensed = +target.toFixed(2);
+            sim.buretteVol = +target.toFixed(2);
+            recordReading();
+            state.demoStep++;
+          } else {
+            setDripRate(target - sim.volDispensed < 1.5 ? 22 : 68);
+          }
+        } else if (st.act === 'titrate_steps') {
+          const ep = v.ep;
+          const nextV = +(sim.volDispensed + ep / 5).toFixed(1);
+          sim.volDispensed = nextV;
+          sim.buretteVol = nextV;
+          recordReading();
+          if (nextV >= ep * 1.4) {
+            state.demoStep++;
+          }
+        }
+      }, 950);
+    }
+
+    /**
+     * ====================================================================
+     * 60 FPS HTML5 CANVAS GLASSWARE & DROPLET PHYSICS RENDER LOOP
+     * ====================================================================
+     */
+    (function initCanvasEngine() {
+      const canvas = document.getElementById('labCanvas');
+      const ctx = canvas.getContext('2d');
+      let lastTime = performance.now();
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      // Drag & Drop onto Canvas
+      canvas.addEventListener('dragover', (e) => e.preventDefault());
+      canvas.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData('text/plain');
+        if (!id) return;
+        const rect = canvas.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const exp = getExp();
+        const zone =
+          exp.type === 'stalagmometer'
+            ? 'stalag'
+            : exp.type === 'viscometer'
+            ? 'viscometer'
+            : exp.type === 'cell'
+            ? 'cell'
+            : y < rect.height * 0.45
+            ? 'burette'
+            : 'flask';
+        applyReagent(id, zone);
+      });
+
+      // Click stopcock handle directly to toggle drip
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const cx = rect.width * 0.46;
+        const valveY = rect.height * 0.39;
+        if (Math.hypot(x - cx, y - valveY) < 30 && getExp().burette) {
+          if (!state.buretteFilled) {
+            showToast('Fill the burette first!', true);
+            return;
+          }
+          setDripRate(state.dripRate > 0 ? 0 : 28);
+        }
+      });
+
+      let uiSyncAcc = 0;
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        sim.time += dt;
+
+        const exp = getExp();
+        const chem = computeChemistry();
+        sim.targetColor = chem.color;
+
+        // Smooth stopcock rotation
+        const targetAngle = (sim.dripRate / 100) * (Math.PI / 2);
+        sim.valveAngle += (targetAngle - sim.valveAngle) * Math.min(1, dt * 14);
+
+        // Burette Droplet Emission
+        if (exp.burette && state.buretteFilled && sim.buretteVol < 50) {
+          if (sim.dripRate > 0) {
+            const rate = 0.3 + Math.pow(sim.dripRate / 100, 1.45) * 14;
+            sim.dropAcc += rate * dt;
+            while (sim.dropAcc >= 1 && sim.buretteVol < 50) {
+              sim.dropAcc -= 1;
+              sim.buretteVol = +(sim.buretteVol + 0.05).toFixed(3);
+              sim.droplets.push({ y: 0, vy: 40, r: 3.3, vol: 0.05, color: sim.buretteColor });
+            }
+          }
+          while (sim.pendingDrops > 0 && sim.buretteVol < 50) {
+            sim.pendingDrops--;
+            sim.buretteVol = +(sim.buretteVol + 0.05).toFixed(3);
+            sim.droplets.push({ y: 0, vy: 35, r: 3.4, vol: 0.05, color: sim.buretteColor });
+          }
+        }
+
+        // Stalagmometer Drop Formation & Counting (Exp 19)
+        if (exp.type === 'stalagmometer' && sim.stalagFilled && sim.stalagDropCount < sim.stalagTargetDrops) {
+          if (sim.dripRate > 0) {
+            const dropsPerSec = 0.22 + (sim.dripRate / 100) * 3.8;
+            sim.stalagPendantGrow += dropsPerSec * dt;
+            if (sim.stalagPendantGrow >= 1) {
+              sim.stalagPendantGrow = 0;
+              sim.stalagDropCount++;
+              sim.stalagLevel = Math.max(0, 1 - sim.stalagDropCount / sim.stalagTargetDrops);
+              sim.droplets.push({ y: 0, vy: 42, r: 4.2, vol: 0, color: [56, 189, 248, 0.85] });
+              if (sim.stalagDropCount >= sim.stalagTargetDrops) {
+                setDripRate(0);
+                showToast(`Meniscus reached Mark B! Total Drops = ${sim.stalagDropCount}`);
+                updateCheckerAndPanels();
+              }
+            }
+          }
+          while (sim.pendingDrops > 0 && sim.stalagDropCount < sim.stalagTargetDrops) {
+            sim.pendingDrops--;
+            sim.stalagDropCount++;
+            sim.stalagLevel = Math.max(0, 1 - sim.stalagDropCount / sim.stalagTargetDrops);
+            sim.droplets.push({ y: 0, vy: 42, r: 4.2, vol: 0, color: [56, 189, 248, 0.85] });
+            updateCheckerAndPanels();
+          }
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const W = rect.width;
+        const H = rect.height;
+        const tipY = exp.type === 'stalagmometer' ? H * 0.56 : H * 0.44;
+        const surfY = H * 0.77;
+        const fallDist = Math.max(55, surfY - tipY);
+
+        // Gravity update for falling droplets
+        for (let i = sim.droplets.length - 1; i >= 0; i--) {
+          const d = sim.droplets[i];
+          d.vy += 680 * dt;
+          d.y += d.vy * dt;
+          if (d.y >= fallDist) {
+            sim.volDispensed = +(sim.volDispensed + d.vol).toFixed(3);
+            sim.ripples.push({ r: 2, alpha: 0.85 });
+            sim.swirlEnergy = Math.min(1, sim.swirlEnergy + 0.18);
+            sim.droplets.splice(i, 1);
+          }
+        }
+
+        // Ripples & Swirl decay
+        for (let i = sim.ripples.length - 1; i >= 0; i--) {
+          sim.ripples[i].r += 48 * dt;
+          sim.ripples[i].alpha -= 1.4 * dt;
+          if (sim.ripples[i].alpha <= 0) sim.ripples.splice(i, 1);
+        }
+        sim.swirlEnergy = Math.max(0, sim.swirlEnergy - 0.35 * dt);
+
+        // Smooth liquid color lerp
+        for (let c = 0; c < 4; c++) {
+          sim.currentColor[c] += (sim.targetColor[c] - sim.currentColor[c]) * Math.min(1, dt * 8);
+        }
+
+        // Viscometer flow
+        if (sim.viscFlowing) {
+          sim.viscLevel -= sim.viscSpeed * dt;
+          sim.viscElapsed += dt;
+          if (sim.viscLevel <= 0.12) {
+            sim.viscLevel = 0.12;
+            sim.viscFlowing = false;
+            showToast(`Efflux complete! Flow time t = ${getVariant().flowTime.toFixed(2)} s`);
+          }
+        }
+
+        // Pouring animation
+        if (sim.pourAnim) {
+          sim.pourAnim.progress += dt * 1.9;
+          if (sim.pourAnim.progress >= 1) sim.pourAnim = null;
+        }
+
+        // Sync UI telemetry at ~15 Hz
+        uiSyncAcc += dt;
+        if (uiSyncAcc >= 0.066) {
+          uiSyncAcc = 0;
+          document.getElementById('liveStateLabel').textContent = chem.label;
+          if (exp.burette) {
+            document.getElementById('buretteVolDisplay').textContent = state.buretteFilled
+              ? `${sim.buretteVol.toFixed(2)} mL`
+              : 'Empty';
+          }
+          if (['phmeter', 'potentiometer', 'cell', 'conductometer'].includes(exp.type)) {
+            document.getElementById('meterValueDisplay').textContent = chem.meterText;
+          }
+          if (exp.type === 'stalagmometer') {
+            document.getElementById('stalagDropDisplay').textContent = `Drops (n): ${sim.stalagDropCount}`;
+          }
+        }
+
+        // =================== DRAW DARK LAB BENCH & APPARATUS ===================
+        ctx.clearRect(0, 0, W, H);
+        const benchY = H * 0.88;
+
+        // Subtle dark slate bench surface
+        const benchGrad = ctx.createLinearGradient(0, benchY, 0, H);
+        benchGrad.addColorStop(0, '#1e293b');
+        benchGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = benchGrad;
+        ctx.fillRect(0, benchY, W, H - benchY);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, benchY);
+        ctx.lineTo(W, benchY);
+        ctx.stroke();
+
+        const cx = W * 0.46;
+
+        if (exp.type === 'stalagmometer') {
+          drawStalagmometer(ctx, cx, H, benchY, tipY);
+        } else if (exp.type === 'viscometer') {
+          drawViscometer(ctx, cx, H, benchY);
+        } else if (exp.type === 'cell') {
+          drawElectroCell(ctx, cx, H, benchY);
+        } else {
+          drawTitrationSetup(ctx, cx, W, H, benchY, tipY, exp);
+        }
+
+        if (sim.pourAnim) {
+          drawPouringOverlay(ctx, cx, H, sim.pourAnim);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+
+    /**
+     * Draw Burette + Stopcock + Meniscus Zoom Lens + Conical Flask / Beaker
+     */
+    function drawTitrationSetup(ctx, cx, W, H, benchY, tipY, exp) {
+      // Stand & Clamp
+      const rodX = cx - 64;
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(rodX - 22, benchY - 9, 120, 9, 3);
+      ctx.fill();
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(rodX - 3, H * 0.05, 6, benchY - H * 0.05 - 9);
+      ctx.fillRect(rodX, H * 0.21 - 3, 64, 6);
+
+      // Burette Tube
+      const burTop = H * 0.07, burBot = H * 0.36, burH = burBot - burTop, burW = 18;
+      if (state.dragHighlight === 'burette') {
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.strokeRect(cx - burW / 2 - 5, burTop - 4, burW + 10, burH + 10);
+        ctx.restore();
+      }
+
+      if (state.buretteFilled) {
+        const frac = Math.max(0, (50 - sim.buretteVol) / 50);
+        const liqH = burH * frac;
+        const liqTop = burBot - liqH;
+        ctx.fillStyle = rgbaStr(sim.buretteColor);
+        ctx.fillRect(cx - burW / 2 + 1.5, liqTop, burW - 3, liqH);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - burW / 2 + 2, liqTop);
+        ctx.quadraticCurveTo(cx, liqTop + 3.5, cx + burW / 2 - 2, liqTop);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - burW / 2, burTop, burW, burH);
+
+      for (let m = 0; m <= 50; m += 2) {
+        const gy = burTop + (m / 50) * burH;
+        ctx.beginPath();
+        ctx.moveTo(cx + burW / 2 - (m % 10 === 0 ? 7 : 4), gy);
+        ctx.lineTo(cx + burW / 2, gy);
+        ctx.stroke();
+      }
+
+      // Stopcock & Tip
+      const valveY = H * 0.39;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, burBot);
+      ctx.lineTo(cx - 2.5, tipY);
+      ctx.moveTo(cx + 4, burBot);
+      ctx.lineTo(cx + 2.5, tipY);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, valveY);
+      ctx.rotate(sim.valveAngle);
+      ctx.fillStyle = sim.dripRate > 0 ? '#38bdf8' : '#475569';
+      ctx.beginPath();
+      ctx.roundRect(-14, -3.5, 28, 7, 3);
+      ctx.fill();
+      ctx.restore();
+
+      // Falling Droplets
+      sim.droplets.forEach((d) => {
+        const dy = tipY + d.y;
+        ctx.fillStyle = rgbaStr(d.color);
+        ctx.beginPath();
+        ctx.arc(cx, dy, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Lower Vessel (Beaker vs Conical Flask)
+      const isBeaker = ['phmeter', 'potentiometer', 'conductometer'].includes(exp.type);
+      const vesselBot = benchY - 2;
+      const vesselTop = H * 0.56;
+      const vesselH = vesselBot - vesselTop;
+      const totalVol = sim.flaskBaseVol + sim.volDispensed;
+      const fillRatio = Math.min(0.86, totalVol / 90);
+
+      if (state.dragHighlight === 'flask') {
+        ctx.save();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#34d399';
+        ctx.shadowBlur = 16;
+        ctx.strokeRect(cx - 66, vesselTop - 6, 132, vesselH + 10);
+        ctx.restore();
+      }
+
+      if (isBeaker) {
+        const bW = 94, bTop = vesselTop + 18, bH = vesselBot - bTop;
+        if (totalVol > 0) {
+          const liqH = bH * fillRatio;
+          const liqY = vesselBot - liqH;
+          ctx.fillStyle = rgbaStr(sim.currentColor);
+          ctx.fillRect(cx - bW / 2 + 2, liqY, bW - 4, liqH - 2);
+        }
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(cx - bW / 2, bTop, bW, bH);
+
+        // Submerged Sensor Electrode
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(cx + 16, bTop - 26, 10, bH + 8);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(cx + 21, vesselBot - 16, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Illuminated white porcelain tile base
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.fillRect(cx - 66, vesselBot - 3, 132, 4);
+
+        const neckW = 28, baseW = 114, neckH = vesselH * 0.28;
+        const bodyTop = vesselTop + neckH, bodyH = vesselH - neckH;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - neckW / 2, vesselTop);
+        ctx.lineTo(cx - neckW / 2, bodyTop);
+        ctx.lineTo(cx - baseW / 2, vesselBot - 4);
+        ctx.lineTo(cx + baseW / 2, vesselBot - 4);
+        ctx.lineTo(cx + neckW / 2, bodyTop);
+        ctx.lineTo(cx + neckW / 2, vesselTop);
+        ctx.closePath();
+        ctx.clip();
+
+        if (totalVol > 0) {
+          const liqH = bodyH * Math.min(0.92, fillRatio * 1.15);
+          const liqY = vesselBot - liqH;
+          const tilt = Math.sin(sim.time * 11) * sim.swirlEnergy * 9;
+          ctx.fillStyle = rgbaStr(sim.currentColor);
+          ctx.beginPath();
+          ctx.moveTo(cx - baseW, liqY - tilt);
+          ctx.quadraticCurveTo(cx, liqY + tilt * 0.6, cx + baseW, liqY + tilt);
+          ctx.lineTo(cx + baseW, vesselBot + 5);
+          ctx.lineTo(cx - baseW, vesselBot + 5);
+          ctx.closePath();
+          ctx.fill();
+
+          sim.ripples.forEach((rip) => {
+            ctx.strokeStyle = `rgba(255, 255, 255, ${rip.alpha})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(cx, liqY, rip.r, rip.r * 0.22, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(cx - neckW / 2 - 3, vesselTop);
+        ctx.lineTo(cx - neckW / 2, bodyTop);
+        ctx.lineTo(cx - baseW / 2, vesselBot - 4);
+        ctx.lineTo(cx + baseW / 2, vesselBot - 4);
+        ctx.lineTo(cx + neckW / 2, bodyTop);
+        ctx.lineTo(cx + neckW / 2 + 3, vesselTop);
+        ctx.stroke();
+      }
+
+      if (W > 340) {
+        drawMeniscusZoom(ctx, Math.min(W - 64, cx + 132), H * 0.22, 48);
+      }
+    }
+
+    /**
+     * Draw Meniscus Zoom Lens
+     */
+    function drawMeniscusZoom(ctx, lx, ly, r) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.clip();
+
+      const tubeW = 44;
+      const vol = state.buretteFilled ? sim.buretteVol : 0;
+      const pxPerMl = 28;
+
+      if (state.buretteFilled) {
+        ctx.fillStyle = rgbaStr(sim.buretteColor);
+        ctx.fillRect(lx - tubeW / 2, ly, tubeW, r);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(lx - tubeW / 2, ly - 5);
+        ctx.quadraticCurveTo(lx, ly + 4, lx + tubeW / 2, ly - 5);
+        ctx.stroke();
+      }
+
+      const minT = Math.max(0, Math.floor((vol - 1.8) * 10));
+      const maxT = Math.min(500, Math.ceil((vol + 1.8) * 10));
+      ctx.font = '600 10px JetBrains Mono, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      for (let t = minT; t <= maxT; t++) {
+        const mVal = t / 10;
+        const dy = ly + (mVal - vol) * pxPerMl;
+        const isMajor = t % 10 === 0;
+        const len = isMajor ? 16 : t % 5 === 0 ? 11 : 6;
+        ctx.strokeStyle = isMajor ? '#f8fafc' : '#64748b';
+        ctx.lineWidth = isMajor ? 1.4 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(lx - tubeW / 2, dy);
+        ctx.lineTo(lx - tubeW / 2 + len, dy);
+        ctx.stroke();
+        if (isMajor) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(mVal.toFixed(0), lx - tubeW / 2 + 19, dy);
+        }
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MENISCUS ZOOM', lx, ly + r + 14);
+    }
+
+    /**
+     * Draw Stalagmometer Apparatus (Experiment 19: Surface Tension)
+     */
+    function drawStalagmometer(ctx, cx, H, benchY, tipY) {
+      const topY = H * 0.10;
+      const markAY = H * 0.22;
+      const bulbY = H * 0.33;
+      const markBY = H * 0.44;
+
+      // Retort stand
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(cx - 58, H * 0.08, 5, benchY - H * 0.08);
+      ctx.fillRect(cx - 58, H * 0.27, 58, 5);
+
+      // Liquid inside Stalagmometer Bulb & Stem
+      if (sim.stalagFilled) {
+        const liqTop = markBY - (markBY - markAY) * sim.stalagLevel;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+        ctx.fillRect(cx - 4, liqTop, 8, tipY - liqTop);
+        if (liqTop < markBY - 6) {
+          ctx.beginPath();
+          ctx.arc(cx, bulbY, 21, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Growing pendant drop at ground capillary tip
+        if (sim.stalagPendantGrow > 0) {
+          ctx.beginPath();
+          ctx.arc(cx, tipY + 3, 2 + sim.stalagPendantGrow * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Glass Outline of Stalagmometer
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, topY);
+      ctx.lineTo(cx - 5, bulbY - 22);
+      ctx.moveTo(cx + 5, topY);
+      ctx.lineTo(cx + 5, bulbY - 22);
+      ctx.moveTo(cx - 5, bulbY + 22);
+      ctx.lineTo(cx - 4, tipY);
+      ctx.moveTo(cx + 5, bulbY + 22);
+      ctx.lineTo(cx + 4, tipY);
+      ctx.stroke();
+
+      // Central Bulb
+      ctx.beginPath();
+      ctx.arc(cx, bulbY, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Marks A and B
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, markAY);
+      ctx.lineTo(cx + 12, markAY);
+      ctx.moveTo(cx - 12, markBY);
+      ctx.lineTo(cx + 12, markBY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Mark A', cx + 18, markAY + 4);
+      ctx.fillText('Mark B', cx + 18, markBY + 4);
+
+      // Falling Drops
+      sim.droplets.forEach((d) => {
+        ctx.fillStyle = rgbaStr(d.color);
+        ctx.beginPath();
+        ctx.arc(cx, tipY + d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Receiving Beaker below Stalagmometer
+      const bTop = H * 0.68, bBot = benchY - 2, bW = 86;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.fillRect(cx - bW / 2 + 2, bBot - 22 - sim.stalagDropCount * 0.3, bW - 4, 22 + sim.stalagDropCount * 0.3);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeRect(cx - bW / 2, bTop, bW, bBot - bTop);
+    }
+
+    /**
+     * Draw Ostwald Viscometer (Experiment 17)
+     */
+    function drawViscometer(ctx, cx, H, benchY) {
+      const topY = H * 0.16, botY = benchY - 26;
+      const leftX = cx - 34, rightX = cx + 34;
+      const markAY = H * 0.30, markBY = H * 0.50;
+
+      if (sim.viscHasLiquid) {
+        const menY = markBY - (markBY - markAY + 24) * sim.viscLevel;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(leftX, menY);
+        ctx.lineTo(leftX, botY);
+        ctx.arc(cx, botY, 34, Math.PI, 0, true);
+        ctx.lineTo(rightX, H * 0.58);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+        if (menY < markBY) {
+          ctx.beginPath();
+          ctx.arc(leftX, (markAY + markBY) / 2, 17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(rightX, H * 0.66, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(leftX - 5, topY);
+      ctx.lineTo(leftX - 5, botY);
+      ctx.arc(cx, botY, 39, Math.PI, 0, true);
+      ctx.lineTo(rightX + 7, topY + 28);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(leftX, (markAY + markBY) / 2, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(rightX, H * 0.66, 23, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.moveTo(leftX - 14, markAY);
+      ctx.lineTo(leftX + 14, markAY);
+      ctx.moveTo(leftX - 14, markBY);
+      ctx.lineTo(leftX + 14, markBY);
+      ctx.stroke();
+    }
+
+    /**
+     * Draw Electrochemical Cell (Experiments 9 & 11)
+     */
+    function drawElectroCell(ctx, cx, H, benchY) {
+      const b1X = cx - 72, b2X = cx + 72;
+      const bTop = H * 0.50, bBot = benchY - 2, bW = 84, bH = bBot - bTop;
+
+      if (state.flaskItems.length > 0) {
+        ctx.fillStyle = rgbaStr(sim.currentColor);
+        ctx.fillRect(b1X - bW / 2 + 2, bTop + bH * 0.3, bW - 4, bH * 0.7 - 2);
+      }
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.fillRect(b2X - bW / 2 + 2, bTop + bH * 0.3, bW - 4, bH * 0.7 - 2);
+
+      [b1X, b2X].forEach((bx) => {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(bx - bW / 2, bTop, bW, bH);
+      });
+
+      if (sim.hasSaltBridge) {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(b1X + 18, bTop + bH * 0.65);
+        ctx.lineTo(b1X + 18, bTop - 22);
+        ctx.arc(cx, bTop - 22, 54, Math.PI, 0, false);
+        ctx.lineTo(b2X - 18, bTop + bH * 0.65);
+        ctx.stroke();
+      }
+
+      if (sim.hasMetalElectrode) {
+        ctx.fillStyle = getVariant().metal === 'Cu' ? '#f59e0b' : '#94a3b8';
+        ctx.fillRect(b1X - 24, bTop - 20, 12, bH * 0.8);
+      }
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(b2X + 12, bTop - 22, 14, bH * 0.82);
+    }
+
+    function drawPouringOverlay(ctx, cx, H, anim) {
+      const py = anim.target === 'burette' ? H * 0.05 : H * 0.48;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 75, py - 36, 150, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`+ ${anim.label}`, cx, py - 20);
+    }
+
+    /**
+     * Wire Up UI Event Listeners
+     */
+    document.getElementById('dripSlider').addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const exp = getExp();
+      if (val > 0 && exp.burette && !state.buretteFilled) {
+        showToast('Fill the burette first!', true);
+        e.target.value = 0;
+        return;
+      }
+      if (val > 0 && exp.type === 'stalagmometer' && !sim.stalagFilled) {
+        showToast('Suck liquid to Mark A first!', true);
+        e.target.value = 0;
+        return;
+      }
+      setDripRate(val);
+    });
+
+    document.getElementById('btnSingleDrop').addEventListener('click', () => {
+      const exp = getExp();
+      if (exp.burette && !state.buretteFilled) {
+        showToast('Fill the burette first!', true);
+        return;
+      }
+      if (exp.type === 'stalagmometer' && !sim.stalagFilled) {
+        showToast('Suck liquid to Mark A first!', true);
+        return;
+      }
+      sim.pendingDrops++;
+    });
+
+    document.getElementById('btnSwirl').addEventListener('click', () => {
+      sim.swirlEnergy = 1.0;
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      resetBench(false);
+      showToast('Apparatus reset cleanly.');
+    });
+
+    document.getElementById('btnModeDemo').addEventListener('click', () => {
+      resetBench(true);
+      state.mode = 'demo';
+      state.demoPlaying = true;
+      document.getElementById('btnModeDemo').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-500 text-slate-950 shadow-sm';
+      document.getElementById('btnModeSandbox').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white';
+      renderAll();
+      startDemoLoop();
+    });
+
+    document.getElementById('btnModeSandbox').addEventListener('click', () => {
+      state.mode = 'sandbox';
+      state.demoPlaying = false;
+      clearInterval(demoInterval);
+      document.getElementById('btnModeSandbox').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-500 text-slate-950 shadow-sm';
+      document.getElementById('btnModeDemo').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white';
+      renderAll();
+    });
+
+    document.getElementById('btnDemoPlayPause').addEventListener('click', () => {
+      if (state.demoStep >= getExp().steps.length) {
+        resetBench(true);
+        state.mode = 'demo';
+      }
+      state.demoPlaying = !state.demoPlaying;
+      document.getElementById('btnDemoPlayPause').textContent = state.demoPlaying ? 'Pause' : 'Play';
+      if (state.demoPlaying) startDemoLoop();
+    });
+
+    document.getElementById('btnDemoPrev').addEventListener('click', () => {
+      state.demoStep = Math.max(0, state.demoStep - 1);
+      renderSidebar();
+    });
+
+    document.getElementById('btnDemoNext').addEventListener('click', () => {
+      state.demoStep = Math.min(getExp().steps.length - 1, state.demoStep + 1);
+      renderSidebar();
+    });
+
+    // Bottom Tabs (Observation Table, Graph, Calculation)
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className =
+            b.dataset.tab === state.activeTab
+              ? 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950'
+              : 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
+        });
+        document.getElementById('panelTable').classList.toggle('hidden', state.activeTab !== 'table');
+        document.getElementById('panelGraph').classList.toggle('hidden', state.activeTab !== 'graph');
+        document.getElementById('panelCalc').classList.toggle('hidden', state.activeTab !== 'calc');
+        if (state.activeTab === 'graph') renderEngineeringGraph();
+      });
+    });
+
+    // Manual vs Auto Observation Capture
+    document.getElementById('btnCaptureAuto').addEventListener('click', () => {
+      state.captureMode = 'auto';
+      document.getElementById('btnCaptureAuto').className = 'px-2.5 py-1 rounded-md font-semibold bg-slate-800 text-white';
+      document.getElementById('btnCaptureManual').className = 'px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white';
+      document.getElementById('manualInputGroup').classList.add('hidden');
+    });
+
+    document.getElementById('btnCaptureManual').addEventListener('click', () => {
+      state.captureMode = 'manual';
+      document.getElementById('btnCaptureManual').className = 'px-2.5 py-1 rounded-md font-semibold bg-slate-800 text-white';
+      document.getElementById('btnCaptureAuto').className = 'px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white';
+      document.getElementById('manualInputGroup').classList.remove('hidden');
+    });
+
+    document.getElementById('btnRecordReading').addEventListener('click', recordReading);
+    document.getElementById('btnClearTable').addEventListener('click', () => {
+      state.observations = [];
+      renderObservationTable();
+    });
+
+    // Initial Boot
+    renderAll();
+  </script>
+</body>
+</html>
