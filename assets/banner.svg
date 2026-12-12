@@ -1,0 +1,134 @@
+<svg width="1200" height="320" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="cGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#18181b" stroke-width="1" />
+    </pattern>
+    <radialGradient id="chemGlow" cx="78%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="flaskClip">
+      <path d="M 744 192 L 716 250 Q 712 260, 724 260 L 812 260 Q 824 260, 820 250 L 792 192 Z" />
+    </clipPath>
+    <filter id="cNeon" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <style>
+      .tag { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #34d399; letter-spacing: 1.6px; }
+      .title { font: 700 42px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #fafafa; letter-spacing: 0.5px; }
+      .sub { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #a1a1aa; letter-spacing: 1.2px; }
+      .hud { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
+      .drop { animation: fall 1.8s ease-in infinite; }
+      .liquid { animation: indicator 5.4s ease-in-out infinite; }
+      .curve { stroke-dasharray: 320; stroke-dashoffset: 320; animation: drawCurve 5.4s ease-in-out infinite; }
+      .epDot { animation: epPulse 5.4s ease-in-out infinite; }
+      .bub1 { animation: rise 2.4s linear infinite; }
+      .bub2 { animation: rise 3.1s linear 0.9s infinite; }
+      .blink { animation: pulse 1.8s ease-in-out infinite; }
+      @keyframes fall {
+        0% { transform: translateY(0px); opacity: 0; }
+        15% { opacity: 1; }
+        85% { transform: translateY(72px); opacity: 1; }
+        100% { transform: translateY(80px); opacity: 0; }
+      }
+      @keyframes indicator {
+        0%, 42% { fill: #38bdf8; fill-opacity: 0.35; }
+        58%, 82% { fill: #ec4899; fill-opacity: 0.65; }
+        100% { fill: #38bdf8; fill-opacity: 0.35; }
+      }
+      @keyframes drawCurve {
+        0% { stroke-dashoffset: 320; }
+        60%, 85% { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: 320; }
+      }
+      @keyframes epPulse {
+        0%, 40% { opacity: 0.15; }
+        55%, 80% { opacity: 1; }
+        100% { opacity: 0.15; }
+      }
+      @keyframes rise {
+        0% { transform: translateY(0px); opacity: 0; }
+        30% { opacity: 0.85; }
+        100% { transform: translateY(-30px); opacity: 0; }
+      }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    </style>
+  </defs>
+
+  
+  <rect width="1200" height="320" rx="16" fill="#09090b" />
+  <rect width="1200" height="320" rx="16" fill="url(#cGrid)" />
+  <rect width="1200" height="320" rx="16" fill="url(#chemGlow)" />
+
+  
+  <circle cx="64" cy="56" r="4.5" fill="#34d399" class="blink" />
+  <text x="80" y="60" class="tag">VIRTUAL LAB BENCH // 19 EXPERIMENTS</text>
+
+  <text x="58" y="122" class="title">Engineering Chem</text>
+  <text x="58" y="168" class="title">Lab Simulator</text>
+  <text x="60" y="204" class="sub">REAL-TIME TITRATIONS · LIVE GRAPHS · 4-DEC PRECISION</text>
+
+  <rect x="58" y="236" width="112" height="28" rx="6" fill="#0f1115" stroke="#27272a" />
+  <text x="114" y="254" class="hud" fill="#ec4899" text-anchor="middle">pH  8.2400</text>
+
+  <rect x="182" y="236" width="130" height="28" rx="6" fill="#0f1115" stroke="#27272a" />
+  <text x="247" y="254" class="hud" fill="#34d399" text-anchor="middle">VOL  24.50 mL</text>
+
+  <rect x="324" y="236" width="128" height="28" rx="6" fill="#0f1115" stroke="#27272a" />
+  <text x="388" y="254" class="hud" fill="#a1a1aa" text-anchor="middle">HTML5 CANVAS</text>
+
+  
+  <rect x="656" y="38" width="224" height="244" rx="12" fill="#0f1115" stroke="#27272a" />
+  <text x="674" y="62" class="hud" fill="#71717a">TITRATION // LIVE</text>
+
+  
+  <rect x="760" y="68" width="16" height="58" rx="2" fill="#18181b" stroke="#52525b" stroke-width="1.5" />
+  <line x1="762" y1="80" x2="770" y2="80" stroke="#71717a" stroke-width="1" />
+  <line x1="762" y1="92" x2="770" y2="92" stroke="#71717a" stroke-width="1" />
+  <line x1="762" y1="104" x2="770" y2="104" stroke="#71717a" stroke-width="1" />
+  
+  <rect x="752" y="114" width="32" height="6" rx="3" fill="#34d399" />
+  <path d="M 765 126 L 771 126 L 768 140 Z" fill="#52525b" />
+
+  
+  <circle cx="768" cy="146" r="3.2" fill="#38bdf8" class="drop" />
+
+  
+  <g clip-path="url(#flaskClip)">
+    <rect x="708" y="216" width="120" height="50" class="liquid" />
+    <circle cx="752" cy="252" r="2.2" fill="#fafafa" class="bub1" />
+    <circle cx="780" cy="254" r="1.8" fill="#fafafa" class="bub2" />
+  </g>
+
+  
+  <path d="M 754 166 L 754 192 L 716 250 Q 712 260, 724 260 L 812 260 Q 824 260, 820 250 L 782 192 L 782 166" stroke="#a1a1aa" stroke-width="2" fill="none" />
+  <line x1="748" y1="166" x2="788" y2="166" stroke="#fafafa" stroke-width="2.5" stroke-linecap="round" />
+
+  
+  <rect x="898" y="38" width="254" height="244" rx="12" fill="#0f1115" stroke="#27272a" />
+  <text x="916" y="62" class="hud" fill="#34d399">pH vs VOLUME</text>
+  <text x="1134" y="62" class="hud" fill="#ec4899" text-anchor="end">ENDPOINT</text>
+
+  
+  <rect x="914" y="76" width="222" height="190" rx="8" fill="#09090b" stroke="#18181b" />
+  
+  <line x1="932" y1="244" x2="1120" y2="244" stroke="#27272a" />
+  <line x1="932" y1="92" x2="932" y2="244" stroke="#27272a" />
+  <line x1="932" y1="168" x2="1120" y2="168" stroke="#18181b" stroke-dasharray="3 4" />
+  <line x1="1026" y1="92" x2="1026" y2="244" stroke="#18181b" stroke-dasharray="3 4" />
+
+  
+  <path class="curve" filter="url(#cNeon)" d="M 936 232 C 990 230, 1012 224, 1026 168 C 1040 112, 1062 106, 1114 104" stroke="#34d399" stroke-width="2.4" fill="none" />
+
+  
+  <circle cx="1026" cy="168" r="9" fill="#ec4899" fill-opacity="0.25" class="epDot" />
+  <circle cx="1026" cy="168" r="4" fill="#fafafa" class="epDot" />
+  <text x="1040" y="172" class="hud" fill="#ec4899">pH 7.00</text>
+
+  
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="15.5" stroke="#27272a" />
+</svg>
